@@ -47,7 +47,7 @@ constexpr double GAMMA = 5.0 / 3.0;
 constexpr double THETA = 0.003632146086;
 constexpr double B = 1.412525685;
 constexpr double D = 27.82800000;
-constexpr double OMEGA_0 = 0.08128144158;
+constexpr double OMEGA_0 = 0.00007620135148;
 constexpr bool ENABLE_REFLECTION = true;
 
 constexpr bool SUPER_RADIAL_EXPANSION = true;
@@ -59,18 +59,18 @@ constexpr double EXPANSION_SIGMA = 0.25;
 constexpr int NX = 640;                    // Number of physical cells.
 constexpr int NG = 2;                      // Number of ghost layers on each side.
 constexpr double R_MIN = 1.0;               // Inner boundary at the solar surface.
-constexpr double R_MAX = 70.0;              // Outer boundary in solar-radius units.
+constexpr double R_MAX = 101.0;              // Outer boundary in solar-radius units.
 constexpr double GRID_RATIO = 1.008;        // Adjacent cell width ratio; 1 gives a uniform grid.
 
 
 // Dimensionless initial gas and wave profiles.
 constexpr double U_PH_INITIAL = 0.015;
-constexpr double U_INITIAL_RISE = 1.45;
-constexpr double U_INITIAL_SCALE = 3.5;
+constexpr double U_INITIAL_RISE = 2.975;
+constexpr double U_INITIAL_SCALE = 3.0;
 constexpr double RHO_INITIAL_SCALE = 0.15;
 constexpr double RHO_INITIAL_FLOOR = 1e-8;
 constexpr double T_PH_INITIAL = 1.0;
-constexpr double T_INITIAL_RISE = 25.0;
+constexpr double T_INITIAL_RISE = 0.0;      // Uniform initial T/T_0 = 1 (50,000 K).
 constexpr double T_INITIAL_SCALE = 0.3;
 constexpr double T_INITIAL_RADIAL_EXPONENT = -0.25;
 constexpr double W_PLUS_INITIAL_AREA_EXPONENT = -1.2;
@@ -102,6 +102,7 @@ enum class FluxMethod { HLL, HLLC };
 constexpr FluxMethod FLUX_METHOD = FluxMethod::HLL; // HLLC is reserved.
 constexpr const char* RIEMANN_SOLVER = FLUX_METHOD == FluxMethod::HLL ? "HLL" : "HLLC";
 constexpr bool LIMIT_SOURCE_STEP = false; // Enable the explicit source time-step restriction.
+#define ENABLE_STEP_DIAGNOSTICS 1 // 1: write step_diagnostics.txt; 0: compile out retry diagnostics.
 constexpr double SOURCE_CFL = 0.5;
 constexpr double END_TIME = 300.0; // Absolute final time, including restarted runs.
 inline constexpr char TIME_INTEGRATOR[] = "SSP-RK2";
@@ -109,7 +110,7 @@ constexpr int SCHEME_ORDER = SLOPE_LIMITER == SlopeLimiter::FirstOrder ? 1 : 2; 
 constexpr double CFL_NUMBER = 0.45;
 constexpr double PRINT_INTERVAL = 0.5;      // Simulation-time interval between progress reports.
 constexpr double OUTPUT_INTERVAL = 0.5;     // Simulation-time interval between profile outputs.
-constexpr double CONVERGENCE_TOL = 1e-6;     // Threshold for max |L_k|/(1+|U_k|) over cells and components.
+constexpr double CONVERGENCE_TOL = 1e-8;     // Threshold for max |L_k|/(1+|U_k|) over cells and components.
 constexpr int CONV_NEEDED = 5;              // Required consecutive successful convergence checks.
 
 // Parent directory for run1, run2, etc. Empty uses the launch directory.

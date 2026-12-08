@@ -118,6 +118,11 @@ double imbalance(double plus, double minus)
     return 0;
 }
 
+double dissipation_coefficient(const Cell &c, double gravity)
+{
+    return SUPER_RADIAL_EXPANSION ? D * c.dissipation_integral / c.volume : D * c.r * gravity;
+}
+
 Bounds evaluate(const Grid &grid, Work &w)
 {
     const int begin = grid.begin(), end = grid.end(), n = grid.size();
@@ -180,7 +185,7 @@ Bounds evaluate(const Grid &grid, Work &w)
                 transfer =
                     imbalance(q.w_plus, q.w_minus) * min(abs(gradient), gamma) * sqrt(q.w_plus) * sqrt(q.w_minus);
             }
-            const double diss = SUPER_RADIAL_EXPANSION ? D * c.dissipation_integral / c.volume : D * c.r * gravity;
+            const double diss = dissipation_coefficient(c, gravity);
             const double sp = -transfer - diss * q.w_plus * sqrt(q.w_minus / q.rho);
             const double sm = transfer - diss * q.w_minus * sqrt(q.w_plus / q.rho);
             const double divergence = (ar * r.velocity - al * l.velocity) / c.volume;
@@ -220,7 +225,34 @@ Bounds evaluate(const Grid &grid, Work &w)
 }
 
 // Trial updates affect only scratch grids until both stages have succeeded.
-bool update(Grid &dest, const Grid &base, const Grid &stage, const Work &w, double dt, bool second)
+enum UpdateFailure { InvalidState = 1, NegativePlus = 2, NegativeMinus = 4, DissipationCrossing = 8 };
+
+#if ENABLE_STEP_DIAGNOSTICS
+struct StepCounts
+{
+    uint64_t accepted{}, stage1{}, stage2{}, cfl{}, source{}, nonfinite{};
+    uint64_t negative_plus{}, negative_minus{}, dissipation_crossing{};
+    double max_cfl_excess_pct{};
+
+    void record_invalid(int flags, bool second)
+    {
+        ++(second ? stage2 : stage1);
+        negative_plus += (flags & NegativePlus) != 0;
+        negative_minus += (flags & NegativeMinus) != 0;
+        dissipation_crossing += (flags & DissipationCrossing) != 0;
+    }
+
+    void write(ostream &out)
+    {
+        out << g_step << ' ' << g_time << ' ' << accepted << ' ' << stage1 << ' ' << stage2 << ' '
+            << cfl << ' ' << source << ' ' << nonfinite << ' ' << negative_plus << ' ' << negative_minus
+            << ' ' << dissipation_crossing << ' ' << max_cfl_excess_pct << endl;
+        *this = {};
+    }
+};
+#endif
+
+int update(Grid &dest, const Grid &base, const Grid &stage, const Work &w, double dt, bool second)
 {
     int invalid = 0;
     const int first = base.begin(), end = base.end();
@@ -242,12 +274,35 @@ bool update(Grid &dest, const Grid &base, const Grid &stage, const Work &w, doub
         if (s.valid())
             dest.set_state(i, s);
         else
-            invalid = 1;
+        {
+            invalid |= InvalidState;
+#if ENABLE_STEP_DIAGNOSTICS
+            if (s.w_plus < 0 || s.w_minus < 0)
+            {
+                const auto &c = stage.cell(i);
+                const auto &q = w.q[i];
+                const double diss = dissipation_coefficient(c, c.gravity_integral / c.volume);
+                auto classify = [&](double trial, double wave, double opposite, int flag) {
+                    if (trial < 0)
+                    {
+                        invalid |= flag;
+                        const double loss = diss * wave * sqrt(opposite / q.rho);
+                        // Undo only this stage's dissipative decrement, including the RK2 weight.
+                        const double restored = trial + (second ? 0.5 : 1.0) * dt * loss;
+                        if (isfinite(restored) && restored >= 0)
+                            invalid |= DissipationCrossing;
+                    }
+                };
+                classify(s.w_plus, q.w_plus, q.w_minus, NegativePlus);
+                classify(s.w_minus, q.w_minus, q.w_plus, NegativeMinus);
+            }
+#endif
+        }
     }
     if (invalid)
-        return false;
+        return invalid;
     apply_boundary_conditions(dest);
-    return true;
+    return 0;
 }
 } // namespace
 
@@ -290,6 +345,15 @@ void calculate()
     Work first(g_grid.size()), second(g_grid.size());
     ofstream log("convergence.txt", RESTART_FILE[0] ? ios::app : ios::trunc);
     log.exceptions(ios::badbit | ios::failbit);
+#if ENABLE_STEP_DIAGNOSTICS
+    ofstream diagnostics("step_diagnostics.txt", RESTART_FILE[0] ? ios::app : ios::trunc);
+    diagnostics.exceptions(ios::badbit | ios::failbit);
+    diagnostics << "# Counts per interval. Wave flags count rejected attempts with at least one such cell; flags can overlap.\n"
+                << "# dissipation_crossing: removing this stage's dissipation restores at least one negative wave to >= 0.\n"
+                << "# step time accepted invalid_stage1 invalid_stage2 mid_cfl mid_source nonfinite_mid negative_plus negative_minus dissipation_crossing max_cfl_excess_pct\n"
+                << setprecision(17);
+    StepCounts counts;
+#endif
     log << "# step time dt residual eta_diss (residual=max_i,k |L_k|/(1+|U_k|))\n" << setprecision(17);
     auto next_event = [](double t, double interval) {
         const double index = floor(t / interval) + 1;
@@ -311,6 +375,9 @@ void calculate()
             log << g_step << ' ' << g_time << ' ' << last_dt << ' ' << b.residual << ' ' << b.cfl * b.gamma
                 << endl;
             consecutive = b.residual < CONVERGENCE_TOL ? consecutive + 1 : 0;
+#if ENABLE_STEP_DIAGNOSTICS
+            counts.write(diagnostics);
+#endif
             print_at = next_event(g_time, PRINT_INTERVAL);
         }
         if (consecutive >= CONV_NEEDED)
@@ -321,25 +388,56 @@ void calculate()
         if (g_stop.load() || g_time >= END_TIME)
             break;
         const double target = min({END_TIME, print_at, save_at});
-        double dt = min({target - g_time, b.cfl, b.source});
+        // Leave a small CFL margin to avoid retries when wave speeds increase at the RK stage.
+        double dt = min({target - g_time, 0.998 * b.cfl, b.source});
         for (;;)
         {
             if (!(g_time + dt > g_time))
                 throw runtime_error("Time step underflow.");
-            if (update(intermediate, g_grid, g_grid, first, dt, false))
+            int failure = update(intermediate, g_grid, g_grid, first, dt, false);
+            if (!failure)
             {
                 const Bounds mid = evaluate(intermediate, second);
-                if (dt <= min(mid.cfl, mid.source) && isfinite(mid.residual) &&
-                    update(next, g_grid, intermediate, second, dt, true))
-                    break;
+                if (dt <= min(mid.cfl, mid.source) && isfinite(mid.residual))
+                {
+                    failure = update(next, g_grid, intermediate, second, dt, true);
+                    if (!failure)
+                        break;
+#if ENABLE_STEP_DIAGNOSTICS
+                    counts.record_invalid(failure, true);
+#endif
+                }
+#if ENABLE_STEP_DIAGNOSTICS
+                else if (dt > mid.cfl)
+                {
+                    ++counts.cfl;
+                    counts.max_cfl_excess_pct = max(counts.max_cfl_excess_pct, 100 * ((dt - mid.cfl) / mid.cfl));
+                }
+                else if (dt > mid.source)
+                    ++counts.source;
+                else
+                    ++counts.nonfinite;
+#endif
             }
+#if ENABLE_STEP_DIAGNOSTICS
+            else
+                counts.record_invalid(failure, false);
+#endif
             dt *= 0.5;
             if (g_stop.load())
+            {
+#if ENABLE_STEP_DIAGNOSTICS
+                counts.write(diagnostics);
+#endif
                 return;
+            }
         }
         swap(g_grid, next);
         g_time = dt == target - g_time ? target : g_time + dt;
         ++g_step;
+#if ENABLE_STEP_DIAGNOSTICS
+        ++counts.accepted;
+#endif
         last_dt = dt;
         if (g_time >= save_at)
         {

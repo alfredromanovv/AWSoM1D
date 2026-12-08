@@ -54,7 +54,7 @@ int main()
         const double height = c.r - 1.0;
         const double u = 0.015 + 1.45 * (1.0 - exp(-height / 3.5));
         const double rho = max(0.015 / (c.area * u) + (1.0 - 0.015 / u) * exp(-height / 0.15), 1e-8);
-        const double temperature = 1.0 + 25.0 * (1.0 - exp(-height / 0.3)) / pow(c.r, 0.25);
+        const double temperature = 1.0;
         const double pressure = THETA * rho * temperature;
         assert(close(c.state.rho / rho, 1.0));
         assert(close(c.state.velocity(), u));

@@ -128,6 +128,9 @@ Bounds evaluate(const Grid &grid, Work &w)
     const int begin = grid.begin(), end = grid.end(), n = grid.size();
     if (begin < 1 || end <= begin)
         throw invalid_argument("Solver requires physical cells and a ghost layer.");
+    // Include the adjacent ghosts when they have neighbors on both sides.
+    const int reconstruct_begin = max(1, begin - 1);
+    const int reconstruct_end = min(n - 1, end + 1);
     const double infinity = numeric_limits<double>::infinity();
 #ifdef _OPENMP
     const int threads = min(omp_get_max_threads(), max(1, n / 128));
@@ -149,7 +152,7 @@ Bounds evaluate(const Grid &grid, Work &w)
 #ifdef _OPENMP
 #pragma omp for schedule(static)
 #endif
-        for (int i = begin; i < end; ++i)
+        for (int i = reconstruct_begin; i < reconstruct_end; ++i)
             w.edges[i] = reconstruct(grid, w.q, i);
 #ifdef _OPENMP
 #pragma omp for schedule(static)

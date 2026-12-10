@@ -45,10 +45,10 @@ extern atomic<bool> g_stop;
 // Solar wind
 constexpr double GAMMA = 5.0 / 3.0;
 constexpr double THETA = 0.003632146086;
-constexpr double B = 1.412525685;
+constexpr double B = 0.0; //1.412525685
 constexpr double D = 27.82800000;
-constexpr double OMEGA_0 = 0.00007620135148;
-constexpr bool ENABLE_REFLECTION = true;
+constexpr double OMEGA_0 = 0.0;
+constexpr bool ENABLE_REFLECTION = false;
 
 constexpr bool SUPER_RADIAL_EXPANSION = true;
 constexpr double EXPANSION_F_MAX = 6.5;
@@ -56,11 +56,11 @@ constexpr double EXPANSION_R = 1.3;
 constexpr double EXPANSION_SIGMA = 0.25;
 
 // One-dimensional radial grid.
-constexpr int NX = 640;                    // Number of physical cells.
+constexpr int NX = 1600;                    // Number of physical cells.
 constexpr int NG = 2;                      // Number of ghost layers on each side.
 constexpr double R_MIN = 1.0;               // Inner boundary at the solar surface.
-constexpr double R_MAX = 101.0;              // Outer boundary in solar-radius units.
-constexpr double GRID_RATIO = 1.008;        // Adjacent cell width ratio; 1 gives a uniform grid.
+constexpr double R_MAX = 1.05;              // Outer boundary in solar-radius units.
+constexpr double GRID_RATIO = 1.0;        // Adjacent cell width ratio; 1 gives a uniform grid.
 
 
 // Dimensionless initial gas and wave profiles.
@@ -104,7 +104,7 @@ constexpr const char* RIEMANN_SOLVER = FLUX_METHOD == FluxMethod::HLL ? "HLL" : 
 constexpr bool LIMIT_SOURCE_STEP = false; // Enable the explicit source time-step restriction.
 #define ENABLE_STEP_DIAGNOSTICS 1 // 1: write step_diagnostics.txt; 0: compile out retry diagnostics.
 constexpr double SOURCE_CFL = 0.5;
-constexpr double END_TIME = 300.0; // Absolute final time, including restarted runs.
+constexpr double END_TIME = 3000.0; // Absolute final time, including restarted runs.
 inline constexpr char TIME_INTEGRATOR[] = "SSP-RK2";
 constexpr int SCHEME_ORDER = SLOPE_LIMITER == SlopeLimiter::FirstOrder ? 1 : 2; // Spatial order; time remains SSP-RK2.
 constexpr double CFL_NUMBER = 0.45;

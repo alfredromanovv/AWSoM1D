@@ -41,6 +41,18 @@ int main()
                 assert(abs(edges.right.*field - right) < 1e-12);
             }
         }
+
+        if constexpr (SLOPE_LIMITER != SlopeLimiter::FirstOrder)
+        {
+            // Linear density and pressure match at both boundary faces.
+            // With zero velocity, HLL then has no mass flux there.
+            for (int i = 0; i < grid.size(); ++i)
+                grid.set_state(i, Primitive{q[i].rho, 0.0, q[i].p, 0.0, 0.0}.to_conservative());
+            Work work(grid.size());
+            evaluate(grid, work);
+            assert(abs(work.faces[grid.begin()].flux[0]) < 1e-12);
+            assert(abs(work.faces[grid.end()].flux[0]) < 1e-12);
+        }
     }
     cout << "Limiter checks passed: " << LIMITER_NAME << '\n';
 }

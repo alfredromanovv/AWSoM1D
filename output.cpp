@@ -125,8 +125,10 @@ void write_parameters(const Grid& grid, double time, uint64_t step)
          << "initial_conditions = " << (RESTART_FILE[0] ? "loaded from checkpoint" : "uniform state from include.h") << '\n'
          << "inner_boundary = fixed rho=1, T=1, w_plus=OMEGA_0; copied u, w_minus\n"
          << "outer_boundary = constant extrapolation\n"
-         << "signal_speed_estimate = max(VA,sqrt(cs2+cw2)); "
-            "cs2=GAMMA*p/rho; cw2=3*(w_plus+w_minus)/(4*rho)\n"
+         << "signal_speed_estimate = "
+         << (USE_GAS_SOUND_SPEED ? "sqrt(GAMMA*p/rho)"
+                                 : "max(VA,sqrt(cs2+cw2)); cs2=GAMMA*p/rho; cw2=3*(w_plus+w_minus)/(4*rho)")
+         << '\n'
          << "output_cells = physical only (no ghosts)\n"
          << "binary_format = AWSoM1D version 2; little-endian IEEE754 float64\n"
          << "binary_header = magic[8]=AWS1DOUT, uint32 version, uint32 columns, "

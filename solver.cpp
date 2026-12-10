@@ -82,7 +82,7 @@ Side side(const Primitive &q, double area)
     // Use the same fast-speed estimate as VVmain.cpp.
     const double cs2 = GAMMA * q.p / q.rho;
     const double cw2 = 0.75 * waves / q.rho;
-    const double fast = max(va, sqrt(cs2 + cw2));
+    const double fast = USE_GAS_SOUND_SPEED ? sqrt(cs2) : max(va, sqrt(cs2 + cw2));
     return {{q.rho, m, E, q.w_plus, q.w_minus},
             {m, m * q.u + pressure, q.u * (E + pressure) + va * (q.w_plus - q.w_minus), (q.u + va) * q.w_plus,
              (q.u - va) * q.w_minus},

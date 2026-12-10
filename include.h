@@ -45,7 +45,7 @@ extern atomic<bool> g_stop;
 // Solar wind
 constexpr double GAMMA = 5.0 / 3.0;
 constexpr double THETA = 0.003632146086;
-constexpr double B = 0.0; //1.412525685
+constexpr double B = 1.412525685; //0.1412525685 1.412525685
 constexpr double D = 27.82800000;
 constexpr double OMEGA_0 = 0.0;
 constexpr bool ENABLE_REFLECTION = false;
@@ -56,10 +56,10 @@ constexpr double EXPANSION_R = 1.3;
 constexpr double EXPANSION_SIGMA = 0.25;
 
 // One-dimensional radial grid.
-constexpr int NX = 1600;                    // Number of physical cells.
+constexpr int NX = 200;                    // Number of physical cells.
 constexpr int NG = 2;                      // Number of ghost layers on each side.
 constexpr double R_MIN = 1.0;               // Inner boundary at the solar surface.
-constexpr double R_MAX = 1.05;              // Outer boundary in solar-radius units.
+constexpr double R_MAX = 1.02;              // Outer boundary in solar-radius units.
 constexpr double GRID_RATIO = 1.0;        // Adjacent cell width ratio; 1 gives a uniform grid.
 
 
@@ -91,7 +91,7 @@ enum class SlopeLimiter { Minmod, VanLeer, FirstOrder };
 // Minmod и VanLeer дают второй порядок по пространству на гладких участках.
 // По времени во всех вариантах используется SSP-RK2.
 // После изменения пересоберите проект и запустите расчёт заново.
-constexpr SlopeLimiter SLOPE_LIMITER = SlopeLimiter::Minmod;
+constexpr SlopeLimiter SLOPE_LIMITER = SlopeLimiter::VanLeer;
 
 // Название для parameters.txt определяется автоматически.
 static_assert(SLOPE_LIMITER == SlopeLimiter::Minmod || SLOPE_LIMITER == SlopeLimiter::VanLeer ||
@@ -101,6 +101,7 @@ constexpr const char* LIMITER_NAME = SLOPE_LIMITER == SlopeLimiter::Minmod ? "mi
 enum class FluxMethod { HLL, HLLC };
 constexpr FluxMethod FLUX_METHOD = FluxMethod::HLL; // HLLC is reserved.
 constexpr const char* RIEMANN_SOLVER = FLUX_METHOD == FluxMethod::HLL ? "HLL" : "HLLC";
+constexpr bool USE_GAS_SOUND_SPEED = false; // Use only sqrt(GAMMA*p/rho) for HLL signal speeds.
 constexpr bool LIMIT_SOURCE_STEP = false; // Enable the explicit source time-step restriction.
 #define ENABLE_STEP_DIAGNOSTICS 1 // 1: write step_diagnostics.txt; 0: compile out retry diagnostics.
 constexpr double SOURCE_CFL = 0.5;

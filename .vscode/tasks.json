@@ -1,0 +1,49 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "AWSoM1D: build Debug x64",
+      "type": "shell",
+      "command": "call \"C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\Common7\\Tools\\VsDevCmd.bat\" -arch=x64 -host_arch=x64 && cl /nologo /std:c++20 /EHsc /utf-8 /openmp /Od /Zi /MDd /Fe:AWSoM1D-debug.exe conditions.cpp grid.cpp main.cpp output.cpp realization.cpp signal_utils.cpp solver.cpp /link /DEBUG",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "shell": {
+          "executable": "cmd.exe",
+          "args": [
+            "/d",
+            "/c"
+          ]
+        }
+      },
+      "problemMatcher": [
+        "$msCompile"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "AWSoM1D: build Release x64",
+      "type": "shell",
+      "command": "call \"C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\Common7\\Tools\\VsDevCmd.bat\" -arch=x64 -host_arch=x64 && cl /nologo /std:c++20 /EHsc /utf-8 /openmp /O2 /DNDEBUG /MD /Fe:AWSoM1D-release.exe conditions.cpp grid.cpp main.cpp output.cpp realization.cpp signal_utils.cpp solver.cpp",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "shell": {
+          "executable": "cmd.exe",
+          "args": [
+            "/d",
+            "/c"
+          ]
+        }
+      },
+      "problemMatcher": [
+        "$msCompile"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": false
+      }
+    }
+  ]
+}

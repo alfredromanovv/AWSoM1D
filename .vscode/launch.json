@@ -1,0 +1,29 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "AWSoM1D — Debug x64",
+      "type": "cppvsdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/AWSoM1D-debug.exe",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "stopAtEntry": false,
+      "environment": [],
+      "console": "integratedTerminal",
+      "preLaunchTask": "AWSoM1D: build Debug x64"
+    },
+    {
+      "name": "AWSoM1D — Release x64",
+      "type": "cppvsdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/AWSoM1D-release.exe",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "stopAtEntry": false,
+      "environment": [],
+      "console": "integratedTerminal",
+      "preLaunchTask": "AWSoM1D: build Release x64"
+    }
+  ]
+}

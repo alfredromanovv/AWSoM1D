@@ -133,7 +133,7 @@ Bounds evaluate(const Grid &grid, Work &w)
     const int reconstruct_end = min(n - 1, end + 1);
     const double infinity = numeric_limits<double>::infinity();
 #ifdef _OPENMP
-    const int threads = min(omp_get_max_threads(), max(1, n / 128));
+    const int threads = omp_get_max_threads();
 #pragma omp parallel num_threads(threads)
 #endif
     {
@@ -261,7 +261,7 @@ int update(Grid &dest, const Grid &base, const Grid &stage, const Work &w, doubl
     const int first = base.begin(), end = base.end();
 #ifdef _OPENMP
 #pragma omp parallel for schedule(static) reduction(| : invalid)                                             \
-    num_threads(min(omp_get_max_threads(), max(1, (end - first) / 128)))
+    num_threads(omp_get_max_threads())
 #endif
     for (int i = first; i < end; ++i)
     {

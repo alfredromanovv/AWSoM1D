@@ -116,7 +116,7 @@ constexpr int CONV_NEEDED = 5;              // Required consecutive successful c
 
 // Parent directory for run1, run2, etc. Empty uses the launch directory.
 // Example: LR"(D:\AWSoM1D\Results)"
-inline constexpr wchar_t OUTPUT_ROOT[] = LR"(D:\Yandex.Disk\Results\AWSoM1D-cloud)";
+inline constexpr wchar_t OUTPUT_ROOT[] = LR"(/home/potokin/AWSoM1D/Runs)";
 
 // An empty restart path selects initialization from the profiles above.
 inline constexpr char RESTART_FILE[] = "";

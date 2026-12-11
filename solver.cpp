@@ -52,18 +52,39 @@ Edges reconstruct(const Grid &grid, const vector<Primitive> &q, int i)
 {
     if constexpr (SLOPE_LIMITER == SlopeLimiter::FirstOrder)
         return {q[i], q[i]};
-    const double dl = grid.cell(i).r - grid.cell(i - 1).r;
-    const double dr = grid.cell(i + 1).r - grid.cell(i).r;
+    const int first = grid.begin(), last = grid.end() - 1;
+    if (first == last)
+        return {q[i], q[i]};
+    const double center = grid.cell(i).r;
+    const double left_offset = grid.face(i).r - center;
+    const double right_offset = grid.face(i + 1).r - center;
+    const Primitive photosphere = i == first
+        ? photospheric_boundary_state(grid.cell(i).state).to_primitive() : Primitive{};
     Primitive left = q[i], right = q[i];
     for (auto field :
          {&Primitive::rho, &Primitive::u, &Primitive::p, &Primitive::w_plus, &Primitive::w_minus})
     {
-        const double a = (q[i].*field - q[i - 1].*field) / dl;
-        const double b = (q[i + 1].*field - q[i].*field) / dr;
-        const double slope = limited_slope(a, b);
-        left.*field += slope * (grid.face(i).r - grid.cell(i).r);
-        right.*field += slope * (grid.face(i + 1).r - grid.cell(i).r);
+        const double a = i == first ? 0.0 :
+            (q[i].*field - q[i - 1].*field) / (center - grid.cell(i - 1).r);
+        const double b = i == last ? 0.0 :
+            (q[i + 1].*field - q[i].*field) / (grid.cell(i + 1).r - center);
+        double slope;
+        if (i == first)
+        {
+            // The prescribed data live on the face. Extrapolate the free fields.
+            const bool free = field == &Primitive::u || field == &Primitive::w_minus;
+            slope = free ? b : limited_slope((photosphere.*field - q[i].*field) / left_offset, b);
+        }
+        else
+            slope = i == last ? a : limited_slope(a, b);
+        left.*field += slope * left_offset;
+        right.*field += slope * right_offset;
     }
+    // One-sided extrapolation can leave the physically admissible range.
+    if (!left.valid())
+        left = q[i];
+    if (!right.valid())
+        right = q[i];
     return {left, right};
 }
 
@@ -109,6 +130,24 @@ Interface hll(const Primitive &left, const Primitive &right, double area)
     return face;
 }
 
+Interface face_flux(const Grid &grid, const vector<Edges> &edges, int i, Primitive photosphere)
+{
+    const double area = grid.face(i).area;
+    if (i == grid.begin())
+    {
+        const auto &inside = edges[i].left;
+        photosphere.u = inside.u;
+        photosphere.w_minus = inside.w_minus;
+        return hll(photosphere, inside, area);
+    }
+    if (i == grid.end())
+    {
+        const auto &inside = edges[i - 1].right;
+        return hll(inside, inside, area);
+    }
+    return hll(edges[i - 1].right, edges[i].left, area);
+}
+
 double imbalance(double plus, double minus)
 {
     if (plus > 0 && plus >= 4 * minus)
@@ -123,6 +162,32 @@ double dissipation_coefficient(const Cell &c, double gravity)
     return SUPER_RADIAL_EXPANSION ? D * c.dissipation_integral / c.volume : D * c.r * gravity;
 }
 
+double alfven_gradient(const Grid &grid, const vector<double> &va, int i)
+{
+    const int first = grid.begin(), last = grid.end() - 1;
+    if constexpr (SLOPE_LIMITER != SlopeLimiter::FirstOrder)
+    {
+        if (i == last)
+        {
+            if (first == last)
+                return 0.0;
+            const double dr = grid.cell(i).r - grid.cell(i - 1).r;
+            const double b = (va[i] - va[i - 1]) / dr;
+            if (i - 1 == first)
+                return b;
+            const double dl = grid.cell(i - 1).r - grid.cell(i - 2).r;
+            const double a = (va[i - 1] - va[i - 2]) / dl;
+            return b + (b - a) * dr / (dl + dr);
+        }
+    }
+    const bool at_photosphere = SLOPE_LIMITER != SlopeLimiter::FirstOrder && i == first;
+    const double r_left = at_photosphere ? grid.face(i).r : grid.cell(i - 1).r;
+    const double va_left = at_photosphere
+        ? B / (grid.face(i).area * sqrt(grid.cell(i - 1).state.rho)) : va[i - 1];
+    const double dl = grid.cell(i).r - r_left, dr = grid.cell(i + 1).r - grid.cell(i).r;
+    return (dr * (va[i] - va_left) / dl + dl * (va[i + 1] - va[i]) / dr) / (dl + dr);
+}
+
 Bounds evaluate(const Grid &grid, Work &w)
 {
     const int begin = grid.begin(), end = grid.end(), n = grid.size();
@@ -130,7 +195,7 @@ Bounds evaluate(const Grid &grid, Work &w)
         throw invalid_argument("Solver requires physical cells and a ghost layer.");
     const double infinity = numeric_limits<double>::infinity();
 #ifdef _OPENMP
-    const int threads = min(omp_get_max_threads(), max(1, n / 128));
+    const int threads = omp_get_max_threads();
 #pragma omp parallel num_threads(threads)
 #endif
     {
@@ -155,7 +220,7 @@ Bounds evaluate(const Grid &grid, Work &w)
 #pragma omp for schedule(static)
 #endif
         for (int i = begin; i <= end; ++i)
-            w.faces[i] = hll(w.edges[i - 1].right, w.edges[i].left, grid.face(i).area);
+            w.faces[i] = face_flux(grid, w.edges, i, w.q[begin - 1]);
 #ifdef _OPENMP
 #pragma omp for schedule(static)
 #endif
@@ -178,10 +243,7 @@ Bounds evaluate(const Grid &grid, Work &w)
             double transfer = 0.0;
             if constexpr (ENABLE_REFLECTION)
             {
-                // Second-order derivative on the stretched radial mesh.
-                const double dl = c.r - grid.cell(i - 1).r, dr = grid.cell(i + 1).r - c.r;
-                const double gradient =
-                    (dr * (w.va[i] - w.va[i - 1]) / dl + dl * (w.va[i + 1] - w.va[i]) / dr) / (dl + dr);
+                const double gradient = alfven_gradient(grid, w.va, i);
                 transfer =
                     imbalance(q.w_plus, q.w_minus) * min(abs(gradient), gamma) * sqrt(q.w_plus) * sqrt(q.w_minus);
             }
@@ -258,7 +320,7 @@ int update(Grid &dest, const Grid &base, const Grid &stage, const Work &w, doubl
     const int first = base.begin(), end = base.end();
 #ifdef _OPENMP
 #pragma omp parallel for schedule(static) reduction(| : invalid)                                             \
-    num_threads(min(omp_get_max_threads(), max(1, (end - first) / 128)))
+    num_threads(omp_get_max_threads())
 #endif
     for (int i = first; i < end; ++i)
     {
@@ -309,7 +371,7 @@ int update(Grid &dest, const Grid &base, const Grid &stage, const Work &w, doubl
 double dissipation_stiffness(const Grid &grid)
 {
     // Output may be requested before ghost filling, or on a physical-only
-    // mesh. Reconstruct using the same photospheric data as the solver.
+    // mesh. Use the same reconstructed states and boundary fluxes as the solver.
     const int first = grid.begin(), end = grid.end();
     if (first == end)
         throw invalid_argument("Empty grid for dissipation diagnostic.");
@@ -318,16 +380,11 @@ double dissipation_stiffness(const Grid &grid)
     for (int i = first; i < end; ++i)
         q[i] = grid.cell(i).state.to_primitive();
     const Primitive photosphere = photospheric_boundary_state(grid.cell(first).state).to_primitive();
-    if (first > 0)
-        q[first - 1] = photosphere;
-    edges[first] = {q[first], q[first]};
-    edges[end - 1] = {q[end - 1], q[end - 1]};
-    for (int i = first + (first == 0 ? 1 : 0); i < end - 1; ++i)
+    for (int i = first; i < end; ++i)
         edges[i] = reconstruct(grid, q, i);
     vector<double> speed(grid.size() + 1);
     for (int i = first; i <= end; ++i)
-        speed[i] = hll(i == first ? photosphere : edges[i - 1].right,
-                       edges[min(end - 1, i)].left, grid.face(i).area).speed;
+        speed[i] = face_flux(grid, edges, i, photosphere).speed;
     double cfl = numeric_limits<double>::infinity(), gamma = 0;
     for (int i = first; i < end; ++i)
     {

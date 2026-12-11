@@ -25,20 +25,40 @@ int main()
         Grid grid;
         grid.create(10, 2, 1, 2, ratio);
         vector<Primitive> q(grid.size());
-        for (int i = 0; i < grid.size(); ++i)
-        {
-            const double value = 3 + 2 * grid.cell(i).r;
-            q[i] = {value, value, value, value, value};
-        }
+        const Primitive base{1, 3, THETA, OMEGA_0, 1};
+        const auto linear = [&](double r) {
+            const double x = r - grid.face(grid.begin()).r;
+            return Primitive{base.rho + x, base.u + x, base.p + x,
+                             base.w_plus + x, base.w_minus + x};
+        };
         for (int i = grid.begin(); i < grid.end(); ++i)
         {
-            const auto edges = reconstruct(grid, q, i);
-            const double left = SLOPE_LIMITER == SlopeLimiter::FirstOrder ? q[i].rho : 3 + 2 * grid.face(i).r;
-            const double right = SLOPE_LIMITER == SlopeLimiter::FirstOrder ? q[i].rho : 3 + 2 * grid.face(i + 1).r;
+            q[i] = linear(grid.cell(i).r);
+            grid.set_state(i, q[i].to_conservative());
+        }
+        apply_boundary_conditions(grid);
+        vector<Edges> all_edges(grid.size());
+        for (int i = grid.begin(); i < grid.end(); ++i)
+        {
+            const auto edges = all_edges[i] = reconstruct(grid, q, i);
+            const auto left = SLOPE_LIMITER == SlopeLimiter::FirstOrder ? q[i] : linear(grid.face(i).r);
+            const auto right = SLOPE_LIMITER == SlopeLimiter::FirstOrder ? q[i] : linear(grid.face(i + 1).r);
             for (auto field : {&Primitive::rho, &Primitive::u, &Primitive::p, &Primitive::w_plus, &Primitive::w_minus})
             {
-                assert(abs(edges.left.*field - left) < 1e-12);
-                assert(abs(edges.right.*field - right) < 1e-12);
+                assert(abs(edges.left.*field - left.*field) < 1e-12);
+                assert(abs(edges.right.*field - right.*field) < 1e-12);
+            }
+        }
+        if (SLOPE_LIMITER != SlopeLimiter::FirstOrder)
+        {
+            Work work(grid.size());
+            evaluate(grid, work);
+            for (int i : {grid.begin(), grid.end()})
+            {
+                const auto exact = linear(grid.face(i).r);
+                const auto flux = hll(exact, exact, grid.face(i).area);
+                for (int k = 0; k < 5; ++k)
+                    assert(abs(work.faces[i].flux[k] - flux.flux[k]) < 1e-11);
             }
         }
     }

@@ -47,7 +47,7 @@ constexpr double GAMMA = 5.0 / 3.0;
 constexpr double THETA = 0.003632146086;
 constexpr double B = 1.412525685;
 constexpr double D = 27.82800000;
-constexpr double OMEGA_0 = 0.00007620135148;
+constexpr double OMEGA_0 = 0.0007620135148; //0.00007620135148
 constexpr bool ENABLE_REFLECTION = true;
 
 constexpr bool SUPER_RADIAL_EXPANSION = true;
@@ -56,7 +56,7 @@ constexpr double EXPANSION_R = 1.3;
 constexpr double EXPANSION_SIGMA = 0.25;
 
 // One-dimensional radial grid.
-constexpr int NX = 640;                    // Number of physical cells.
+constexpr int NX = 1280;                    // Number of physical cells.
 constexpr int NG = 2;                      // Number of ghost layers on each side.
 constexpr double R_MIN = 1.0;               // Inner boundary at the solar surface.
 constexpr double R_MAX = 101.0;              // Outer boundary in solar-radius units.
@@ -91,7 +91,7 @@ enum class SlopeLimiter { Minmod, VanLeer, FirstOrder };
 // Minmod и VanLeer дают второй порядок по пространству на гладких участках.
 // По времени во всех вариантах используется SSP-RK2.
 // После изменения пересоберите проект и запустите расчёт заново.
-constexpr SlopeLimiter SLOPE_LIMITER = SlopeLimiter::Minmod;
+constexpr SlopeLimiter SLOPE_LIMITER = SlopeLimiter::VanLeer;
 
 // Название для parameters.txt определяется автоматически.
 static_assert(SLOPE_LIMITER == SlopeLimiter::Minmod || SLOPE_LIMITER == SlopeLimiter::VanLeer ||

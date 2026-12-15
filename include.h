@@ -47,7 +47,7 @@ constexpr double GAMMA = 5.0 / 3.0;
 constexpr double THETA = 0.003632146086;
 constexpr double B = 1.412525685;
 constexpr double D = 27.82800000;
-constexpr double OMEGA_0 = 0.0007620135148; //0.00007620135148
+constexpr double OMEGA_0 = 0.07620135148; //0.00007620135148 0.0007620135148
 constexpr bool ENABLE_REFLECTION = true;
 
 constexpr bool SUPER_RADIAL_EXPANSION = true;
@@ -115,7 +115,7 @@ constexpr int CONV_NEEDED = 5;              // Required consecutive successful c
 
 // Parent directory for run1, run2, etc. Empty uses the launch directory.
 // Example: LR"(D:\AWSoM1D\Results)"
-inline constexpr wchar_t OUTPUT_ROOT[] = LR"(F:\Yandex.Disk\Results\AWSoM1D-cloud)";
+inline constexpr wchar_t OUTPUT_ROOT[] = LR"(D:\Yandex.Disk\Results\AWSoM1D-cloud)";
 
 // An empty restart path selects initialization from the profiles above.
 inline constexpr char RESTART_FILE[] = "";

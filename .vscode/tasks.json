@@ -1,0 +1,27 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build AWSoM1D",
+      "type": "process",
+      "command": "C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\MSBuild\\Current\\Bin\\MSBuild.exe",
+      "args": [
+        "${workspaceFolder}/AWSoM1D.vcxproj",
+        "/p:Configuration=Debug",
+        "/p:Platform=x64",
+        "/p:OutDir=${workspaceFolder}/build/Debug/",
+        "/nologo",
+        "/verbosity:minimal"
+      ],
+      "problemMatcher": "$msCompile",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "focus": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,697 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english,russian]{babel}
+\usepackage[a4paper,margin=20mm]{geometry}
+\usepackage{amsmath,amssymb,bm}
+\usepackage[unicode,hidelinks]{hyperref}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.35em}
+\setlength{\emergencystretch}{2em}
+\raggedbottom
+\allowdisplaybreaks[1]
+
+\begin{document}
+
+\begin{center}
+  {\Large\bfseries Построение потока HLLC для одномерной модели\\[3pt]
+  солнечного ветра с альфвеновскими волнами}
+\end{center}
+
+\section{Одномерная система}
+
+Рассмотрим течение вдоль магнитной трубки с заданной площадью
+$A=A(r)>0$. В безразмерных переменных система имеет вид
+\begin{equation}
+\label{hllc:system}
+\begin{aligned}
+ \partial_t(A\rho)+\partial_r(A\rho u)&=0,\\[2pt]
+ \partial_t(A\rho u)+\partial_r\!\left[A(\rho u^2+P)\right]
+   &=P A'-\frac{A\rho}{r^2},\\[2pt]
+ \partial_t(AE)+\partial_r\!\left[A\bigl(u(E+P)+V_A\Delta W\bigr)\right]
+   &=-\frac{A\rho u}{r^2},\\[2pt]
+ \partial_t(Aw_+)+\partial_r\!\left[A(u+V_A)w_+\right]
+       +\frac{w_+}{2}\partial_r(Au)
+   &=-A\bigl(J+\Gamma_+w_+\bigr),\\[2pt]
+ \partial_t(Aw_-)+\partial_r\!\left[A(u-V_A)w_-\right]
+       +\frac{w_-}{2}\partial_r(Au)
+   &= A\bigl(J-\Gamma_-w_-\bigr).
+\end{aligned}
+\end{equation}
+Здесь $\rho$ и $u$ --- плотность и скорость газа, $p$ --- газовое давление,
+$w_+$ и $w_-$ --- плотности энергий волн, распространяющихся относительно
+газа вдоль поля и против него. Поле направлено в сторону роста $r$.
+Введём обозначения
+\begin{equation}
+\label{hllc:closure}
+\begin{gathered}
+ m=\rho u,\qquad W=w_++w_-,\qquad \Delta W=w_+-w_-,\\
+ P_A=\frac{W}{2},\qquad P=p+P_A,\qquad
+ V_A=\frac{b}{A\sqrt{\rho}},\qquad A'=\frac{dA}{dr},\\
+ H=\frac{\rho u^2}{2}+\frac{p}{\gamma-1},\qquad E=H+W.
+\end{gathered}
+\end{equation}
+В \eqref{hllc:closure} величина $H$ содержит кинетическую и внутреннюю
+энергии газа, а $E$ дополнительно содержит энергии обеих волн. Считаем
+$b>0$, $d\geq 0$, $\gamma>1$, $\rho>0$, $p>0$, $w_\pm\geq 0$.
+
+Волны обмениваются энергией за счёт отражения со скоростью $J$.
+В исходной модели
+\[
+ J=\mathcal R\sqrt{w_+w_-},\qquad
+ \Gamma_\pm=d\sqrt{\frac{w_\mp}{A\rho}},\qquad
+ \mathcal R=\mathcal C(w_+,w_-)
+ \min\!\left\{|\partial_r V_A|,\max(\Gamma_+,\Gamma_-)\right\},
+\]
+\[
+ \mathcal C(w_+,w_-)=
+ \begin{cases}
+  1-2\sqrt{w_-/w_+},& w_+\geq 4w_-,\quad w_+>0,\\
+  2\sqrt{w_+/w_-}-1,& w_-\geq 4w_+,\quad w_->0,\\
+  0,&\text{в остальных случаях}.
+ \end{cases}
+\]
+Диссипация уменьшает $W$ и передаёт соответствующую энергию газу.
+Поэтому в уравнение для $E$ отдельный источник нагрева не добавляется.
+
+\subsection{Какие величины вычисляет решатель на грани}
+
+Запишем \eqref{hllc:system} в векторной форме
+\begin{equation}
+\label{hllc:balance}
+ \partial_t(A\bm U)+\partial_r(A\bm F)
+ +\bm K\,\partial_r(Au)=A\bm S,
+\end{equation}
+где
+\begin{equation}
+\label{hllc:UF}
+ \bm U=\begin{pmatrix}\rho\\m\\E\\w_+\\w_-\end{pmatrix},
+ \qquad
+ \bm F=\begin{pmatrix}
+ m\\ m\,u+P\\ u(E+P)+V_A\Delta W\\ (u+V_A)w_+\\ (u-V_A)w_-
+ \end{pmatrix},
+ \qquad
+ \bm K=\begin{pmatrix}0\\0\\0\\w_+/2\\w_-/2\end{pmatrix}.
+\end{equation}
+Компоненты $A\bm S$ заданы правыми частями \eqref{hllc:system}.
+На каждой грани $r_f=r_{i+1/2}$ требуется вычислить две величины
+\[
+ \boxed{\quad \widehat{\bm F}_f\quad\text{и}\quad\widehat u_f.\quad}
+\]
+Поток $\widehat{\bm F}_f$ входит в разность потоков через грани ячейки.
+Скорость $\widehat u_f$ нужна для отдельной аппроксимации сжатия и
+расширения в двух последних строках \eqref{hllc:system}.
+
+В этом построении отражение, включая производную $\partial_r V_A$,
+вычисляем в ячейках в составе $\bm S$. Поэтому в главной матрице
+локальной задачи на грани коэффициент $h$ при градиентной части
+отражения равен нулю. В уравнениях ячейки при этом возможно $J\ne 0$.
+
+\section{Локальная задача на грани}
+
+Пусть $\bm U_L$ и $\bm U_R$ --- значения слева и справа от грани.
+В первом порядке берём средние в соседних ячейках, во втором ---
+восстановленные значения на грани. В обоих состояниях фиксируем
+одну и ту же площадь $A_f=A(r_f)$.
+Для $k\in\{L,R\}$ восстанавливаем
+\begin{equation}
+\label{hllc:recover}
+\begin{aligned}
+ u_k&=\frac{m_k}{\rho_k},&
+ W_k&=w_{+,k}+w_{-,k},&
+ H_k&=E_k-W_k,\\
+ p_k&=(\gamma-1)\left(H_k-\frac{m_k^2}{2\rho_k}\right),&
+ P_k&=p_k+\frac{W_k}{2},&
+ V_{A,k}&=\frac{b}{A_f\sqrt{\rho_k}}.
+\end{aligned}
+\end{equation}
+По \eqref{hllc:UF} вычисляем $\bm F_L$ и $\bm F_R$ без множителя $A_f$.
+Площадь умножает готовый поток при обновлении ячейки.
+
+В локальной координате $x=r-r_f$ главная часть переноса и сжатия
+при фиксированной площади имеет вид
+\begin{equation}
+\label{hllc:local}
+ \partial_t\bm U+\partial_x\bm F+\bm K\,\partial_xu=0,
+ \qquad
+ \bm U(x,0)=
+ \begin{cases}
+ \bm U_L,&x<0,\\
+ \bm U_R,&x>0.
+ \end{cases}
+\end{equation}
+По этой системе выбираем скорости и определяем свойства контакта.
+Условия баланса для самого потока HLLC ниже записываем только
+для дивергентной части. Вклад $\bm K\,\partial_r(Au)$ вернём
+в формуле обновления ячейки.
+
+\subsection{Крайние скорости}
+
+Для каждого состояния отдельно положим $c_s^2=\gamma p/\rho$.
+Одна характеристическая скорость системы \eqref{hllc:local} равна $u$.
+Остальные четыре имеют вид $u+z_j$, где нужно решить уравнение
+\begin{equation}
+\label{hllc:quartic}
+ \boxed{z^4-C_2z^2-C_1z+C_0=0,}
+ \qquad z=\lambda-u,
+\end{equation}
+\[
+ C_2=c_s^2+V_A^2+\frac{3W}{4\rho},\qquad
+ C_1=\frac{V_A\Delta W}{2\rho},\qquad
+ C_0=V_A^2\left(c_s^2+\frac{W}{4\rho}\right).
+\]
+При $C_1=0$ уравнение биквадратное. В этом случае
+\[
+ z=\pm\sqrt{\frac{C_2\pm\sqrt{C_2^2-4C_0}}{2}},
+\]
+где знаки выбираются независимо. В общем случае для HLLC достаточно
+крайнего левого и крайнего правого корней. При $w_+>0$ и $w_->0$
+они лежат соответственно левее $-V_A$ и правее $V_A$.
+
+Обозначим через $\lambda_{\min,k}$ и $\lambda_{\max,k}$ крайние
+значения среди $u_k$ и $u_k+z_{j,k}$, $j=1,\ldots,4$.
+Можно сохранить оценки скоростей из HLL
+\begin{equation}
+\label{hllc:outer}
+\begin{aligned}
+ s_L&=\min_{k=L,R}\bigl(\lambda_{\min,k}-\delta c_{*,k}\bigr),\\
+ s_R&=\max_{k=L,R}\bigl(\lambda_{\max,k}+\delta c_{*,k}\bigr),
+ \qquad c_{*,k}=\max_j|z_{j,k}|.
+\end{aligned}
+\end{equation}
+Параметр $\delta\geq 0$ задаёт запас. При $\delta=0$ используются
+непосредственно крайние характеристики двух входных состояний.
+
+\subsection{Что сохраняется на контактном разрыве}
+
+Рассмотрим разрыв, движущийся со скоростью $c$.
+Введём связанную с ним координату $\xi=x-ct$
+и обозначим скачок произвольной величины через
+$[q]=q_R-q_L$.
+
+Для любого уравнения сохранения
+\[
+ \frac{\partial q}{\partial t}
+ +\frac{\partial F}{\partial x}=0
+\]
+в системе координат разрыва имеем
+\[
+ -c\frac{dq}{d\xi}+\frac{dF}{d\xi}=0.
+\]
+
+Интегрируя по $\xi$ через разрыв, получаем
+\[
+ -c\int_{-\varepsilon}^{\varepsilon}
+ \frac{dq}{d\xi}\,d\xi
+ +\int_{-\varepsilon}^{\varepsilon}
+ \frac{dF}{d\xi}\,d\xi=0.
+\]
+
+При $\varepsilon\to0$ приходим к условию
+Ранкина--Гюгонио
+\begin{equation}
+ \boxed{[F]-c[q]=0.}
+ \label{hllc:general_RH}
+\end{equation}
+
+Применим его к нашей системе.
+
+\textbf{Масса.}
+Из уравнения непрерывности
+\[
+ [\rho u]-c[\rho]=0,
+ \qquad
+ [\rho(u-c)]=0.
+\]
+На контактном разрыве отсутствует перенос массы
+относительно самого разрыва, поэтому
+$\rho(u-c)=0$. Поскольку $\rho>0$, получаем
+\[
+ \boxed{u_L=u_R=c.}
+\]
+
+\textbf{Импульс.}
+Из уравнения импульса с учётом $u=c$
+\[
+ [\rho u^2+P]-c[\rho u]
+ =[\rho u(u-c)+P]=0.
+\]
+Следовательно,
+\[
+ \boxed{[P]=0.}
+\]
+
+\textbf{Энергии альфвеновских волн.}
+Интегрируя волновые уравнения через разрыв,
+получаем
+\[
+ -c[w_\pm]+[(u\pm V_A)w_\pm]
+ +\frac12\int_{\Phi}w_\pm\,du=0,
+\]
+где $\Phi$ --- путь перехода между состояниями.
+
+Можно показать, что на контактной волне
+неконсервативный интеграл равен нулю
+(вдоль контактного поля $u=c=\mathrm{const}$,
+поэтому $du=0$).
+
+Таким образом,
+\[
+ -c[w_\pm]+[uw_\pm]\pm[V_Aw_\pm]=0.
+\]
+Поскольку $[uw_\pm]=c[w_\pm]$, получаем
+\[
+ \boxed{[V_Aw_\pm]=0.}
+\]
+
+Учитывая, что $V_A=b/(A_f\sqrt{\rho})$,
+а площадь $A_f$ одинакова с обеих сторон грани,
+имеем
+\[
+ \boxed{
+ \left[\frac{w_\pm}{\sqrt{\rho}}\right]=0.
+ }
+\]
+
+\textbf{Полная энергия.}
+Можно показать, что условие перехода для полной
+энергии выполняется автоматически
+(после подстановки $u=c$ оно сводится к
+$c[P]+[V_Aw_+]-[V_Aw_-]=0$).
+
+Таким образом, получаем четыре независимых
+инварианта контактной волны
+\begin{equation}
+\boxed{
+\begin{aligned}
+ [u]&=0,\\[3pt]
+ \left[p+\frac{w_++w_-}{2}\right]&=0,\\[5pt]
+ \left[\frac{w_+}{\sqrt{\rho}}\right]&=0,\\[5pt]
+ \left[\frac{w_-}{\sqrt{\rho}}\right]&=0.
+\end{aligned}
+}
+\label{hllc:invariants}
+\end{equation}
+
+При этом плотность может испытывать скачок,
+энергии волн изменяются пропорционально
+$\sqrt{\rho}$, а газовое давление компенсирует
+изменение волнового давления:
+\[
+ w_{\pm,R}=w_{\pm,L}\sqrt{\frac{\rho_R}{\rho_L}},
+ \qquad
+ [p]=-\frac12[w_++w_-].
+\]
+
+Полученные инварианты используем далее
+при построении промежуточных состояний HLLC.
+
+\section{Три волны и два промежуточных состояния}
+
+Используем трёхволновую структуру
+\href{https://doi.org/10.1007/BF01414629}{HLLC по схеме Торо, Спруса и Спирса}
+\[
+ \bm U_L
+ \xrightarrow{\ s_L\ }
+ \bm U_L^*
+ \xrightarrow{\ s_*\ }
+ \bm U_R^*
+ \xrightarrow{\ s_R\ }
+ \bm U_R,
+ \qquad s_L<s_*<s_R.
+\]
+Средняя волна представляет контакт. Для каждой стороны $k=L,R$
+обозначим через $\bm F_k^*$ промежуточный численный поток.
+На крайних волнах зададим балансы потоковой части
+\begin{equation}
+\label{hllc:RH}
+ \boxed{\bm F_k^*=\bm F_k+s_k(\bm U_k^*-\bm U_k),\qquad k=L,R.}
+\end{equation}
+На средней волне потребуем
+\begin{equation}
+\label{hllc:middle}
+ \bm F_R^*-\bm F_L^*=s_*(\bm U_R^*-\bm U_L^*).
+\end{equation}
+Для определения промежуточных состояний этих равенств недостаточно.
+Далее зададим замыкание, которое воспроизводит условия
+\eqref{hllc:invariants} на изолированном контакте.
+
+\subsection{Скорость контакта, давление и плотности}
+
+Положим $u_L^*=u_R^*=s_*$. В потоках импульса используем
+единое полное давление $P_*$. Тогда
+\[
+ m_k^*=\rho_k^*s_*,\qquad
+ F_{\rho,k}^*=\rho_k^*s_*,\qquad
+ F_{m,k}^*=\rho_k^*s_*^2+P_*.
+\]
+Подставим эти выражения в первые две строки \eqref{hllc:RH}
+\begin{align}
+ s_k(\rho_k^*-\rho_k)
+   &=\rho_k^*s_*-\rho_ku_k, \label{hllc:mass}\\
+ s_k(\rho_k^*s_*-\rho_ku_k)
+   &=\rho_k^*s_*^2+P_*-\rho_ku_k^2-P_k. \label{hllc:mom}
+\end{align}
+Из \eqref{hllc:mass} имеем $\rho_k^*(s_k-s_*)=\rho_k(s_k-u_k)$.
+Вычитая из \eqref{hllc:mom} уравнение \eqref{hllc:mass},
+умноженное на $s_*$, получаем
+\[
+ P_*=P_k+\rho_k(s_k-u_k)(s_*-u_k).
+\]
+Для удобства введём положительные при $s_L<u_L$ и $s_R>u_R$ величины
+\[
+ Z_L=\rho_L(u_L-s_L),\qquad Z_R=\rho_R(s_R-u_R).
+\]
+Приравняв выражения для $P_*$ слева и справа, находим
+\begin{equation}
+\label{hllc:sstar}
+ \boxed{s_*=\frac{Z_Lu_L+Z_Ru_R+P_L-P_R}{Z_L+Z_R}.}
+\end{equation}
+После этого давление в потоке и плотности определяются явно
+\begin{equation}
+\label{hllc:pstar}
+ \boxed{P_*=P_L+Z_L(u_L-s_*)=P_R+Z_R(s_*-u_R),}
+\end{equation}
+\begin{equation}
+\label{hllc:rhostar}
+ \boxed{\rho_L^*=\frac{Z_L}{\ell_L},\qquad
+        \rho_R^*=\frac{Z_R}{\ell_R},}
+ \qquad
+ \ell_L=s_*-s_L,\qquad \ell_R=s_R-s_*.
+\end{equation}
+До деления в \eqref{hllc:rhostar} необходимо проверить
+$\ell_L>0$ и $\ell_R>0$.
+
+\subsection{Согласованность со средним состоянием HLL}
+
+Подставим \eqref{hllc:RH} в \eqref{hllc:middle} и сгруппируем
+слагаемые с $\bm U_L^*$ и $\bm U_R^*$. Получаем
+\begin{equation}
+\label{hllc:mean}
+ \boxed{
+ \ell_L\bm U_L^*+\ell_R\bm U_R^*
+ =s_R\bm U_R-s_L\bm U_L+\bm F_L-\bm F_R
+ =(s_R-s_L)\bm U_{\mathrm{HLL}}.}
+\end{equation}
+Таким образом, среднее двух состояний с весами $\ell_L$ и $\ell_R$
+равно единственному промежуточному состоянию HLL. Для первых двух
+компонент правая часть \eqref{hllc:mean} даёт
+\[
+ \rho_{\mathrm{HLL}}=\frac{Z_L+Z_R}{s_R-s_L},\qquad
+ m_{\mathrm{HLL}}=\frac{Z_Lu_L+Z_Ru_R+P_L-P_R}{s_R-s_L}.
+\]
+Сравнение с \eqref{hllc:sstar} показывает, что
+\begin{equation}
+\label{hllc:velocity}
+ \boxed{s_*=\frac{m_{\mathrm{HLL}}}{\rho_{\mathrm{HLL}}}.}
+\end{equation}
+При тех же входных состояниях и тех же $s_L,s_R$ скорость для
+члена сжатия совпадает со скоростью из промежуточного состояния HLL.
+
+\subsection{Энергии прямой и обратной волн}
+
+Для каждой волны требуется найти два значения
+$w_{\pm,L}^*$ и $w_{\pm,R}^*$. Первое соотношение выберем
+по инварианту контакта \eqref{hllc:invariants}
+\begin{equation}
+\label{hllc:chi}
+ \frac{w_{\pm,L}^*}{\sqrt{\rho_L^*}}
+ =\frac{w_{\pm,R}^*}{\sqrt{\rho_R^*}}=\chi_\pm.
+\end{equation}
+Второе соотношение даёт соответствующая строка \eqref{hllc:mean}
+\[
+ \ell_Lw_{\pm,L}^*+\ell_Rw_{\pm,R}^*
+ =s_Rw_{\pm,R}-s_Lw_{\pm,L}+F_{w_\pm,L}-F_{w_\pm,R}.
+\]
+Подставим физические потоки $F_{w_\pm,k}=(u_k\pm V_{A,k})w_{\pm,k}$.
+Выпишем правые части отдельно, чтобы явно зафиксировать знаки
+для обеих волн
+\begin{equation}
+\label{hllc:N}
+\begin{aligned}
+ N_+&=(u_L+V_{A,L}-s_L)w_{+,L}+(s_R-u_R-V_{A,R})w_{+,R},\\
+ N_-&=(u_L-V_{A,L}-s_L)w_{-,L}+(s_R-u_R+V_{A,R})w_{-,R}.
+\end{aligned}
+\end{equation}
+После подстановки \eqref{hllc:chi} левая часть равна $\chi_\pm\mathcal D_*$
+с общим для обеих волн знаменателем
+\[
+ \mathcal D_*=\ell_L\sqrt{\rho_L^*}+\ell_R\sqrt{\rho_R^*}.
+\]
+Таким образом, $\chi_\pm=N_\pm/\mathcal D_*$, и четыре искомые энергии равны
+\begin{equation}
+\label{hllc:wstar}
+ \boxed{
+ \begin{aligned}
+ w_{+,L}^*&=\frac{N_+}{\mathcal D_*}\sqrt{\rho_L^*},&
+ w_{+,R}^*&=\frac{N_+}{\mathcal D_*}\sqrt{\rho_R^*},\\
+ w_{-,L}^*&=\frac{N_-}{\mathcal D_*}\sqrt{\rho_L^*},&
+ w_{-,R}^*&=\frac{N_-}{\mathcal D_*}\sqrt{\rho_R^*}.
+ \end{aligned}}
+\end{equation}
+Здесь нет деления на $w_+$ или $w_-$. Если $s_L\leq u_k-V_{A,k}$
+и $s_R\geq u_k+V_{A,k}$ для обеих сторон, все коэффициенты при
+входных энергиях в \eqref{hllc:N} неотрицательны. При $\mathcal D_*>0$
+это обеспечивает $w_{\pm,k}^*\geq 0$.
+
+\subsection{Полная энергия}
+
+Вычтем из потока полной энергии потоки обеих волновых энергий.
+С учётом $H=E-W$ получаем тождество
+\begin{equation}
+\label{hllc:Hflux}
+\begin{aligned}
+ F_H&=F_E-F_{w_+}-F_{w_-}\\
+    &=u(E+P)+V_A\Delta W-(u+V_A)w_+-(u-V_A)w_-\\
+    &=u(H+P).
+\end{aligned}
+\end{equation}
+Это линейная комбинация потоков. В полной системе уравнение для $H$
+содержит также работу волнового давления и передачу энергии от волн.
+
+В промежуточном потоке примем $F_{H,k}^*=s_*(H_k^*+P_*)$.
+Вычитая из третьей строки \eqref{hllc:RH} четвёртую и пятую, находим
+\[
+ s_k(H_k^*-H_k)=s_*(H_k^*+P_*)-u_k(H_k+P_k).
+\]
+Соберём члены с $H_k^*$ слева и вернём энергии волн
+\begin{equation}
+\label{hllc:Estar}
+ \boxed{
+ \begin{aligned}
+ H_k^*&=\frac{(s_k-u_k)H_k-u_kP_k+s_*P_*}{s_k-s_*},\\[3pt]
+ E_k^*&=H_k^*+w_{+,k}^*+w_{-,k}^*,\qquad k=L,R.
+ \end{aligned}}
+\end{equation}
+В знаменателе для левой стороны стоит $-\ell_L$, для правой
+стороны стоит $\ell_R$. В результате получаем
+\begin{equation}
+\label{hllc:Ustar}
+ \bm U_k^*=
+ \begin{pmatrix}
+ \rho_k^*\\ \rho_k^*s_*\\ E_k^*\\ w_{+,k}^*\\ w_{-,k}^*
+ \end{pmatrix},
+ \qquad k=L,R.
+\end{equation}
+
+\section{Численный поток и скорость на грани}
+
+По формуле \eqref{hllc:RH} для каждой стороны можно вычислить поток
+непосредственно по компонентам
+\begin{equation}
+\label{hllc:Fstar}
+ \boxed{
+ \bm F_k^*=
+ \begin{pmatrix}
+ \rho_k^*s_*\\[2pt]
+ \rho_k^*s_*^2+P_*\\[2pt]
+ u_k(E_k+P_k)+V_{A,k}(w_{+,k}-w_{-,k})+s_k(E_k^*-E_k)\\[2pt]
+ (u_k+V_{A,k})w_{+,k}+s_k(w_{+,k}^*-w_{+,k})\\[2pt]
+ (u_k-V_{A,k})w_{-,k}+s_k(w_{-,k}^*-w_{-,k})
+ \end{pmatrix}.}
+\end{equation}
+Все пять строк \eqref{hllc:Fstar} в программе вычисляются одной операцией
+$\bm F_k^*=\bm F_k+s_k(\bm U_k^*-\bm U_k)$.
+
+\textbf{Давление в потоке и давление из уравнения состояния.}
+Величина $P_*$ из \eqref{hllc:pstar} замыкает потоки импульса
+и энергии газа. Из полученного состояния можно независимо восстановить
+\begin{equation}
+\label{hllc:admissible}
+ p_k^*=(\gamma-1)\left(H_k^*-\frac{\rho_k^*s_*^2}{2}\right),
+ \qquad
+ P_k^{\mathrm{EOS},*}=p_k^*+\frac{w_{+,k}^*+w_{-,k}^*}{2}.
+\end{equation}
+Для произвольных входных данных равенство
+$P_L^{\mathrm{EOS},*}=P_R^{\mathrm{EOS},*}=P_*$
+в этом приближённом замыкании не гарантировано. В частности,
+подстановка $\bm U_k^*$ в функцию физического потока \eqref{hllc:UF}
+в общем случае даёт $\bm F(\bm U_k^*)\ne\bm F_k^*$.
+Для обновления ячейки следует использовать \eqref{hllc:RH}.
+
+\subsection{Выбор стороны}
+
+В точке $x=0$ выбираем состояние по знакам трёх скоростей.
+Удобно сразу возвращать поток и скорость газа одной парой
+\begin{equation}
+\label{hllc:result}
+ \boxed{
+ \bigl(\widehat{\bm F}_f,\widehat u_f\bigr)=
+ \begin{cases}
+ (\bm F_L,u_L),& s_L\geq 0,\\[3pt]
+ (\bm F_L^*,s_*),& s_L<0\leq s_*,\\[3pt]
+ (\bm F_R^*,s_*),& s_*<0<s_R,\\[3pt]
+ (\bm F_R,u_R),& s_R\leq 0.
+ \end{cases}}
+\end{equation}
+При $s_*=0$ оба промежуточных потока совпадают по
+\eqref{hllc:middle}. Если $s_L\geq 0$ или $s_R\leq 0$,
+промежуточные состояния вообще не требуются.
+
+\subsection{Проверка условий на средней волне}
+
+Условие \eqref{hllc:middle} равносильно совпадению векторов
+$\bm F_k^*-s_*\bm U_k^*$ с обеих сторон. Для волновых компонент положим
+\[
+ j_{\pm,k}=F_{w_\pm,k}^*-s_*w_{\pm,k}^*
+ =(u_k\pm V_{A,k}-s_k)w_{\pm,k}+(s_k-s_*)w_{\pm,k}^*.
+\]
+Из \eqref{hllc:N} и \eqref{hllc:wstar} следует
+\[
+ j_{\pm,L}-j_{\pm,R}
+ =N_\pm-\ell_Lw_{\pm,L}^*-\ell_Rw_{\pm,R}^*=0.
+\]
+Обозначим общие значения через $j_\pm$. Из формулы для $F_{H,k}^*$
+и тождества \eqref{hllc:Hflux} теперь получаем для обеих сторон
+\[
+ \bm F_k^*-s_*\bm U_k^*=
+ \begin{pmatrix}
+ 0\\ P_*\\ s_*P_*+j_++j_-\\ j_+\\ j_-
+ \end{pmatrix}.
+\]
+Тем самым все пять строк \eqref{hllc:middle} выполнены.
+
+\textbf{Изолированный контакт.}
+Пусть входные состояния уже удовлетворяют \eqref{hllc:invariants},
+причём $u_L=u_R=c$. Формулы
+\eqref{hllc:sstar}--\eqref{hllc:rhostar} дают
+$s_*=c$, $P_*=P_L=P_R$ и $\rho_k^*=\rho_k$.
+В \eqref{hllc:N} слагаемые с $V_A$ сокращаются, поэтому
+$N_\pm=\ell_Lw_{\pm,L}+\ell_Rw_{\pm,R}$.
+Из постоянства $w_\pm/\sqrt{\rho}$ и \eqref{hllc:wstar}
+следует $w_{\pm,k}^*=w_{\pm,k}$. Наконец, \eqref{hllc:Estar}
+даёт $H_k^*=H_k$ и $E_k^*=E_k$. Значит, $\bm U_k^*=\bm U_k$,
+и решатель возвращает точный поток изолированного контакта
+локальной задачи. При $c=0$ он равен общему потоку $\bm F_L=\bm F_R$.
+
+\section{Возврат к одномерной системе в трубке}
+
+Для ячейки $I_i=[r_{i-1/2},r_{i+1/2}]$ введём объём и среднее состояние
+\[
+ V_i=\int_{I_i} A(r)\,dr,\qquad
+ \bm U_i=\frac{1}{V_i}\int_{I_i}A(r)\bm U(r,t)\,dr.
+\]
+В интеграле сжатия зафиксируем множитель $\bm K$ по состоянию ячейки.
+Тогда
+\[
+ \frac{1}{V_i}\int_{I_i}\bm K\,\partial_r(Au)\,dr
+ \ \approx\ \bm K_i
+ \frac{A_{i+1/2}\widehat u_{i+1/2}
+       -A_{i-1/2}\widehat u_{i-1/2}}{V_i}.
+\]
+Обозначим через $D_i$ дискретную дивергенцию скорости
+\begin{equation}
+\label{hllc:div}
+ D_i=\frac{A_{i+1/2}\widehat u_{i+1/2}
+          -A_{i-1/2}\widehat u_{i-1/2}}{V_i}.
+\end{equation}
+Для обоих направлений волн используем одно и то же $D_i$.
+С учётом \eqref{hllc:result} пространственный оператор принимает вид
+\begin{equation}
+\label{hllc:fv}
+ \boxed{
+ \frac{d\bm U_i}{dt}
+ =-\frac{A_{i+1/2}\widehat{\bm F}_{i+1/2}
+         -A_{i-1/2}\widehat{\bm F}_{i-1/2}}{V_i}
+ +\overline{\bm S}_i
+ -\frac{D_i}{2}
+ \begin{pmatrix}0\\0\\0\\w_{+,i}\\w_{-,i}\end{pmatrix}.}
+\end{equation}
+Здесь $\overline{\bm S}_i$ аппроксимирует
+$V_i^{-1}\int_{I_i} A\bm S\,dr$ из \eqref{hllc:balance}.
+При $D_i>0$ расширение уменьшает обе волновые энергии, при $D_i<0$
+сжатие их увеличивает. В строке полной энергии этот член отсутствует.
+На каждой стадии RK2 потоки, скорости на гранях, $D_i$ и источники
+вычисляются заново по данным соответствующей стадии.
+
+\textbf{Область применимости.}
+Формулы \eqref{hllc:chi} и \eqref{hllc:Estar} задают один вариант
+замыкания HLLC для выбранной дискретизации. На ударной волне с
+$[u]\ne 0$ величина $\int (w_\pm/2)\,du$ зависит от пути перехода
+между состояниями. Аппроксимация \eqref{hllc:fv} сама по себе
+не устанавливает физические условия перехода через такой разрыв.
+Если включить градиентную часть отражения в главную матрицу,
+потребуется заново проверить характеристический полином
+и инварианты контакта.
+
+\section{Порядок вычислений в программе}
+
+На вход функции для одной грани подаются
+$\bm U_L,\bm U_R,A_f,b,\gamma$ и параметр запаса $\delta$.
+На выходе удобно сохранить
+$(\widehat{\bm F}_f,\widehat u_f,s_L,s_R)$.
+
+\begin{enumerate}
+ \item Проверить $A_f>0$, $\rho_k>0$ и $w_{\pm,k}\geq 0$.
+ Восстановить величины по \eqref{hllc:recover} и проверить $p_k>0$.
+ При недопустимой реконструкции сначала восстановить допустимые
+ входные состояния, например ограничив наклоны.
+
+ \item Вычислить $\bm F_L,\bm F_R$ по \eqref{hllc:UF}.
+ Для каждой стороны решить \eqref{hllc:quartic}, получить $s_L,s_R$
+ по \eqref{hllc:outer} и проверить $s_L<s_R$.
+ При $s_L\geq 0$ или $s_R\leq 0$ сразу вернуть соответствующую
+ одностороннюю пару из \eqref{hllc:result}.
+
+ \item В случае $s_L<0<s_R$ вычислить $Z_L,Z_R$ и проверить
+ $Z_L+Z_R>0$. Найти $s_*$ по \eqref{hllc:sstar}, затем
+ $\ell_L,\ell_R$. Проверить, что обе ширины положительны
+ и хорошо отделены от нуля в масштабе скоростей задачи.
+
+ \item Определить $P_*$ и обе плотности по
+ \eqref{hllc:pstar}, \eqref{hllc:rhostar}. Проверить
+ $\rho_L^*,\rho_R^*>0$. Вычислить $N_+,N_-$ по \eqref{hllc:N},
+ общий знаменатель $\mathcal D_*>0$ и энергии волн по \eqref{hllc:wstar}.
+
+ \item Найти $H_k^*,E_k^*$ по \eqref{hllc:Estar}.
+ Проверить $w_{\pm,k}^*\geq 0$ и положительность $p_k^*$
+ из \eqref{hllc:admissible}.
+ Собрать $\bm U_k^*$ по \eqref{hllc:Ustar}.
+ Для вычисления потока \eqref{hllc:RH} достаточно стороны $L$
+ при $s_*\geq 0$ или стороны $R$ при $s_*<0$.
+ Вернуть этот поток и $\widehat u_f=s_*$.
+
+ \item После обхода всех граней вычислить $D_i$ по \eqref{hllc:div}
+ и собрать правую часть \eqref{hllc:fv} в каждой ячейке.
+\end{enumerate}
+
+\textbf{Резервный поток.}
+Если входные состояния и оценки скоростей допустимы,
+но промежуточные состояния HLLC вырождены или недопустимы,
+то при $s_L<0<s_R$ можно локально вернуться к HLL
+\[
+ \widehat{\bm F}_f=
+ \frac{s_R\bm F_L-s_L\bm F_R+s_Ls_R(\bm U_R-\bm U_L)}
+      {s_R-s_L},
+ \qquad
+ \widehat u_f=\frac{m_{\mathrm{HLL}}}{\rho_{\mathrm{HLL}}},
+ \qquad \rho_{\mathrm{HLL}}>0.
+\]
+Скорость в этой формуле можно взять из \eqref{hllc:velocity}.
+Если само среднее HLL недопустимо, требуется пересмотреть входные
+состояния и оценки скоростей. После каждой стадии интегрирования
+следует контролировать положительность плотности и газового давления
+и неотрицательность энергий волн в обновлённых ячейках.
+
+\end{document}

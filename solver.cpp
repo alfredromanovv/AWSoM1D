@@ -1,10 +1,10 @@
 ﻿#include "functions.h"
-#include <array>
+#include "riemann.h"
 #include <limits>
 
 namespace
 {
-using Vector = array<double, 5>;
+using namespace riemann;
 Vector components(const State &s)
 {
     return {s.rho, s.momentum, s.energy, s.w_plus, s.w_minus};
@@ -16,11 +16,6 @@ State state(const Vector &v)
 struct Edges
 {
     Primitive left, right;
-};
-struct Interface
-{
-    Vector flux;
-    double velocity, speed;
 };
 struct Bounds
 {
@@ -88,46 +83,31 @@ Edges reconstruct(const Grid &grid, const vector<Primitive> &q, int i)
     return {left, right};
 }
 
-struct Side
-{
-    Vector U, F;
-    double fast;
-};
-Side side(const Primitive &q, double area)
-{
-    const double va = B / (area * sqrt(q.rho));
-    const double waves = q.w_plus + q.w_minus;
-    const double pressure = q.p + 0.5 * waves;
-    const double m = q.rho * q.u;
-    const double E = q.p / (GAMMA - 1) + 0.5 * m * q.u + waves;
-    // Use the same fast-speed estimate as VVmain.cpp.
-    const double cs2 = GAMMA * q.p / q.rho;
-    const double cw2 = 0.75 * waves / q.rho;
-    const double fast = max(va, sqrt(cs2 + cw2));
-    return {{q.rho, m, E, q.w_plus, q.w_minus},
-            {m, m * q.u + pressure, q.u * (E + pressure) + va * (q.w_plus - q.w_minus), (q.u + va) * q.w_plus,
-             (q.u - va) * q.w_minus},
-            fast};
-}
-
 Interface hll(const Primitive &left, const Primitive &right, double area)
 {
     const Side l = side(left, area), r = side(right, area);
-    const double sl = min(left.u - l.fast, right.u - r.fast);
-    const double sr = max(left.u + l.fast, right.u + r.fast);
+    const auto fast = [](const Primitive &q, double va) {
+        const double cs2 = GAMMA * q.p / q.rho;
+        const double cw2 = 0.75 * (q.w_plus + q.w_minus) / q.rho;
+        return max(va, sqrt(cs2 + cw2));
+    };
+    const double cl = fast(left, l.va), cr = fast(right, r.va);
+    const double sl = min(left.u - cl, right.u - cr);
+    const double sr = max(left.u + cl, right.u + cr);
     const double speed = max(abs(sl), abs(sr));
     if (sl >= 0)
         return {l.F, left.u, speed};
     if (sr <= 0)
         return {r.F, right.u, speed};
-    Interface face{};
-    for (int k = 0; k < 5; ++k)
-        face.flux[k] = (sr * l.F[k] - sl * r.F[k] + sl * sr * (r.U[k] - l.U[k])) / (sr - sl);
-    // (rho u)_star / rho_star; the common factor 1/(sr-sl) cancels.
-    face.velocity =
-        (sr * r.U[1] - sl * l.U[1] - r.F[1] + l.F[1]) / (sr * r.U[0] - sl * l.U[0] - r.F[0] + l.F[0]);
-    face.speed = speed;
-    return face;
+    return hll_middle(l, r, sl, sr);
+}
+
+Interface numerical_flux(const Primitive &left, const Primitive &right, double area)
+{
+    if constexpr (FLUX_METHOD == FluxMethod::HLLC)
+        return hllc(left, right, area);
+    else
+        return hll(left, right, area);
 }
 
 Interface face_flux(const Grid &grid, const vector<Edges> &edges, int i, Primitive photosphere)
@@ -138,14 +118,14 @@ Interface face_flux(const Grid &grid, const vector<Edges> &edges, int i, Primiti
         const auto &inside = edges[i].left;
         photosphere.u = inside.u;
         photosphere.w_minus = inside.w_minus;
-        return hll(photosphere, inside, area);
+        return numerical_flux(photosphere, inside, area);
     }
     if (i == grid.end())
     {
         const auto &inside = edges[i - 1].right;
-        return hll(inside, inside, area);
+        return numerical_flux(inside, inside, area);
     }
-    return hll(edges[i - 1].right, edges[i].left, area);
+    return numerical_flux(edges[i - 1].right, edges[i].left, area);
 }
 
 double imbalance(double plus, double minus)

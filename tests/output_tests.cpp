@@ -62,7 +62,7 @@ int main()
     assert(info.find("actual_physical_cells = 10\n") != string::npos);
     assert(info.find("SCHEME_ORDER = " + to_string(SCHEME_ORDER) + "\n") != string::npos);
     assert(info.find(string("LIMITER_NAME = ") + LIMITER_NAME + "\n") != string::npos);
-    assert(info.find("RIEMANN_SOLVER = HLL\n") != string::npos);
+    assert(info.find(string("RIEMANN_SOLVER = ") + RIEMANN_SOLVER + "\n") != string::npos);
     assert(info.find("final_step = 7\n") != string::npos);
     save_results(grid, nextafter(0.125, 1.0), 8);
     assert(filesystem::exists("results_0.12500000000000003"));

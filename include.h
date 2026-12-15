@@ -45,7 +45,7 @@ extern atomic<bool> g_stop;
 // Solar wind
 constexpr double GAMMA = 5.0 / 3.0;
 constexpr double THETA = 0.003632146086;
-constexpr double B = 1.412525685
+constexpr double B = 1.412525685;
 constexpr double D = 27.82800000;
 constexpr double OMEGA_0 = 0.07620135148; //0.00007620135148 0.0007620135148
 constexpr bool ENABLE_REFLECTION = true;
@@ -99,7 +99,10 @@ static_assert(SLOPE_LIMITER == SlopeLimiter::Minmod || SLOPE_LIMITER == SlopeLim
 constexpr const char* LIMITER_NAME = SLOPE_LIMITER == SlopeLimiter::Minmod ? "minmod" :
                                    SLOPE_LIMITER == SlopeLimiter::VanLeer ? "vanleer" : "first_order";
 enum class FluxMethod { HLL, HLLC };
-constexpr FluxMethod FLUX_METHOD = FluxMethod::HLL; // HLLC is reserved.
+constexpr FluxMethod FLUX_METHOD = FluxMethod::HLL; // FluxMethod::HLL or FluxMethod::HLLC
+constexpr double HLLC_DELTA = 0.0; // Relative margin on the outer characteristics.
+static_assert(FLUX_METHOD == FluxMethod::HLL || FLUX_METHOD == FluxMethod::HLLC);
+static_assert(HLLC_DELTA >= 0.0);
 constexpr const char* RIEMANN_SOLVER = FLUX_METHOD == FluxMethod::HLL ? "HLL" : "HLLC";
 constexpr bool LIMIT_SOURCE_STEP = false; // Enable the explicit source time-step restriction.
 #define ENABLE_STEP_DIAGNOSTICS 1 // 1: write step_diagnostics.txt; 0: compile out retry diagnostics.

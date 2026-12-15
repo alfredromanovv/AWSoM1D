@@ -63,6 +63,8 @@ void write_parameters(const Grid& grid, double time, uint64_t step)
          << "# Active numerical method:\n";
 #define WRITE_PARAMETER(name) file << #name " = " << name << '\n'
     WRITE_PARAMETER(RIEMANN_SOLVER);
+    if constexpr (FLUX_METHOD == FluxMethod::HLLC)
+        WRITE_PARAMETER(HLLC_DELTA);
     WRITE_PARAMETER(LIMITER_NAME);
     WRITE_PARAMETER(SCHEME_ORDER);
     WRITE_PARAMETER(TIME_INTEGRATOR);
@@ -124,10 +126,13 @@ void write_parameters(const Grid& grid, double time, uint64_t step)
                                     : "radial 1D; A(r)=r^2; volume=integral(A dr)") << '\n'
          << "initial_conditions = " << (RESTART_FILE[0] ? "loaded from checkpoint" : "uniform state from include.h") << '\n'
          << "inner_boundary = fixed rho=1, T=1, w_plus=OMEGA_0; copied u, w_minus\n"
-         << "outer_boundary = constant extrapolation\n"
-         << "signal_speed_estimate = max(VA,sqrt(cs2+cw2)); "
-            "cs2=GAMMA*p/rho; cw2=3*(w_plus+w_minus)/(4*rho)\n"
-         << "output_cells = physical only (no ghosts)\n"
+         << "outer_boundary = constant extrapolation\n";
+    if constexpr (FLUX_METHOD == FluxMethod::HLLC)
+        file << "signal_speed_estimate = outer quartic characteristics with HLLC_DELTA margin\n";
+    else
+        file << "signal_speed_estimate = max(VA,sqrt(cs2+cw2)); "
+                "cs2=GAMMA*p/rho; cw2=3*(w_plus+w_minus)/(4*rho)\n";
+    file << "output_cells = physical only (no ghosts)\n"
          << "binary_format = AWSoM1D version 2; little-endian IEEE754 float64\n"
          << "binary_header = magic[8]=AWS1DOUT, uint32 version, uint32 columns, "
             "uint64 cells, uint64 step, float64 time, float64 eta_diss (48 bytes total)\n"

@@ -12,8 +12,6 @@ void load_parameters()
     static_assert(GAMMA > 1 && THETA > 0 && D >= 0 && CFL_NUMBER > 0 && CFL_NUMBER <= 1);
     static_assert(SOURCE_CFL > 0 && SOURCE_CFL <= 1 && END_TIME > 0);
     static_assert(PRINT_INTERVAL > 0 && OUTPUT_INTERVAL > 0 && CONVERGENCE_TOL > 0 && CONV_NEEDED > 0);
-    if (FLUX_METHOD == FluxMethod::HLLC)
-        throw logic_error("HLLC is reserved but not implemented. Select FluxMethod::HLL in include.h.");
 }
 
 void create_grid()

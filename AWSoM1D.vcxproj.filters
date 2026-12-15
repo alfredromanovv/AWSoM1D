@@ -30,6 +30,9 @@
     <ClCompile Include="solver.cpp">
       <Filter>Исходные файлы</Filter>
     </ClCompile>
+    <ClCompile Include="hllc.cpp">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
     <ClCompile Include="realization.cpp">
       <Filter>Исходные файлы</Filter>
     </ClCompile>
@@ -45,6 +48,9 @@
       <Filter>Файлы заголовков</Filter>
     </ClInclude>
     <ClInclude Include="functions.h">
+      <Filter>Файлы заголовков</Filter>
+    </ClInclude>
+    <ClInclude Include="riemann.h">
       <Filter>Файлы заголовков</Filter>
     </ClInclude>
   </ItemGroup>

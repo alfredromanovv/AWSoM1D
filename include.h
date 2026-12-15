@@ -45,7 +45,7 @@ extern atomic<bool> g_stop;
 // Solar wind
 constexpr double GAMMA = 5.0 / 3.0;
 constexpr double THETA = 0.003632146086;
-constexpr double B = 1.412525685;
+constexpr double B = 1.412525685
 constexpr double D = 27.82800000;
 constexpr double OMEGA_0 = 0.07620135148; //0.00007620135148 0.0007620135148
 constexpr bool ENABLE_REFLECTION = true;
@@ -111,7 +111,7 @@ constexpr double CFL_NUMBER = 0.45;
 constexpr double PRINT_INTERVAL = 0.5;      // Simulation-time interval between progress reports.
 constexpr double OUTPUT_INTERVAL = 0.5;     // Simulation-time interval between profile outputs.
 constexpr double CONVERGENCE_TOL = 1e-8;     // Threshold for max |L_k|/(1+|U_k|) over cells and components.
-constexpr int CONV_NEEDED = 5;              // Required consecutive successful convergence checks.
+constexpr int CONV_NEEDED = 7;              // Required consecutive successful convergence checks.
 
 // Parent directory for run1, run2, etc. Empty uses the launch directory.
 // Example: LR"(D:\AWSoM1D\Results)"

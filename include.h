@@ -45,7 +45,7 @@ extern atomic<bool> g_stop;
 // Solar wind
 constexpr double GAMMA = 5.0 / 3.0;
 constexpr double THETA = 0.003632146086;
-constexpr double B = 1.412525685;
+constexpr double B = 0.353131421;  // 10 G was: 1.412525685
 constexpr double D = 27.82800000;
 constexpr double OMEGA_0 = 0.07620135148; //0.00007620135148 0.0007620135148
 constexpr bool ENABLE_REFLECTION = true;

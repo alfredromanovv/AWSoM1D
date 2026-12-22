@@ -6,9 +6,25 @@ Grid g_grid;
 namespace {
 double expansion_factor(double r)
 {
-    const double x = (r - EXPANSION_R) / EXPANSION_SIGMA;
-    const double e = exp(-abs(x));
-    return 1 + (EXPANSION_F_MAX - 1) * (x >= 0 ? 1.0 : e) / (1 + e);
+    // Kopp-Holzer superradial expansion.
+    // f(R_MIN) = 1, f(infinity) = EXPANSION_F_MAX.
+
+    const double x =
+        (r - EXPANSION_R) / EXPANSION_SIGMA;
+
+    const double x0 =
+        (R_MIN - EXPANSION_R) / EXPANSION_SIGMA;
+
+    const double f1 =
+        1.0 - (EXPANSION_F_MAX - 1.0) * std::exp(x0);
+
+    // Numerically stable evaluation.
+    const double e = std::exp(-std::abs(x));
+
+    if (x >= 0.0)
+        return (EXPANSION_F_MAX + f1 * e) / (1.0 + e);
+
+    return (EXPANSION_F_MAX * e + f1) / (1.0 + e);
 }
 }
 

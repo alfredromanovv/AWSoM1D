@@ -17,6 +17,11 @@ struct Edges
 {
     Primitive left, right;
 };
+struct FaceFlux
+{
+    Vector flux;
+    double divergence_velocity, speed;
+};
 struct Bounds
 {
     double cfl, source, gamma, residual;
@@ -26,7 +31,7 @@ struct Work
     vector<Primitive> q;
     vector<double> va;
     vector<Edges> edges;
-    vector<Interface> faces;
+    vector<FaceFlux> faces;
     vector<Vector> rhs;
     vector<Bounds> bounds;
     explicit Work(int n) : q(n), va(n), edges(n), faces(n + 1), rhs(n), bounds(n) {}
@@ -71,7 +76,8 @@ Edges reconstruct(const Grid &grid, const vector<Primitive> &q, int i)
             slope = free ? b : limited_slope((photosphere.*field - q[i].*field) / left_offset, b);
         }
         else
-            slope = i == last ? a : limited_slope(a, b);
+            //slope = i == last ? a : limited_slope(a, b);
+            slope = i == last ? 0.0 : limited_slope(a, b);
         left.*field += slope * left_offset;
         right.*field += slope * right_offset;
     }
@@ -102,15 +108,14 @@ Interface hll(const Primitive &left, const Primitive &right, double area)
     return hll_middle(l, r, sl, sr);
 }
 
-Interface numerical_flux(const Primitive &left, const Primitive &right, double area)
+FaceFlux numerical_flux(const Primitive &left, const Primitive &right, double area)
 {
-    if constexpr (FLUX_METHOD == FluxMethod::HLLC)
-        return hllc(left, right, area);
-    else
-        return hll(left, right, area);
+    const auto result = FLUX_METHOD == FluxMethod::HLLC ? hllc(left, right, area) : hll(left, right, area);
+    // The nonconservative wave terms use the mean of the reconstructed face velocities.
+    return {result.flux, 0.5 * (left.u + right.u), result.speed};
 }
 
-Interface face_flux(const Grid &grid, const vector<Edges> &edges, int i, Primitive photosphere)
+FaceFlux face_flux(const Grid &grid, const vector<Edges> &edges, int i, Primitive photosphere)
 {
     const double area = grid.face(i).area;
     if (i == grid.begin())
@@ -230,7 +235,7 @@ Bounds evaluate(const Grid &grid, Work &w)
             const double diss = dissipation_coefficient(c, gravity);
             const double sp = -transfer - diss * q.w_plus * sqrt(q.w_minus / q.rho);
             const double sm = transfer - diss * q.w_minus * sqrt(q.w_plus / q.rho);
-            const double divergence = (ar * r.velocity - al * l.velocity) / c.volume;
+            const double divergence = (ar * r.divergence_velocity - al * l.divergence_velocity) / c.volume;
             rhs[3] += sp - 0.5 * q.w_plus * divergence;
             rhs[4] += sm - 0.5 * q.w_minus * divergence;
             double source = infinity;

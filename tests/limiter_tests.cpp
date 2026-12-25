@@ -61,6 +61,24 @@ int main()
                     assert(abs(work.faces[i].flux[k] - flux.flux[k]) < 1e-11);
             }
         }
+
+        // A curved, supersonic profile separates the reconstructed mean from
+        // both the cell-center mean and the upwind Riemann velocity.
+        for (int i = grid.begin(); i < grid.end(); ++i)
+        {
+            const double r = grid.cell(i).r;
+            grid.set_state(i, Primitive{1, 3 + r * r, 1, 0.01, 0.01}.to_conservative());
+        }
+        apply_boundary_conditions(grid);
+        Work work(grid.size());
+        evaluate(grid, work);
+        assert(work.faces[grid.begin()].divergence_velocity == work.edges[grid.begin()].left.u);
+        assert(work.faces[grid.end()].divergence_velocity == work.edges[grid.end() - 1].right.u);
+        for (int i = grid.begin() + 1; i < grid.end(); ++i)
+        {
+            const double expected = 0.5 * (work.edges[i - 1].right.u + work.edges[i].left.u);
+            assert(abs(work.faces[i].divergence_velocity - expected) < 1e-12);
+        }
     }
     cout << "Limiter checks passed: " << LIMITER_NAME << '\n';
 }

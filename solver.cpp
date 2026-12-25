@@ -176,7 +176,13 @@ double alfven_gradient(const Grid &grid, int i)
 {
     const auto area = [&](int j) { return grid.cell(j).area; };
     const auto rho = [&](int j) { return grid.cell(j).state.rho; };
-    const double va = B / (area(i) * sqrt(rho(i)));
+    if constexpr (DIRECT_VA_GRADIENT)
+    {
+        const auto speed = [&](int j) { return grid.cell(j).alfven_speed(); };
+        const double inner = B / (grid.face(grid.begin()).area * sqrt(rho(grid.begin() - 1)));
+        return radial_gradient(grid, i, speed, inner);
+    }
+    const double va = grid.cell(i).alfven_speed();
     const double dA_dr = radial_gradient(grid, i, area, grid.face(grid.begin()).area);
     const double geometric_term = -va * dA_dr / area(i);
     if constexpr (REFLECTION_DENSITY_K == 0.0)
@@ -392,7 +398,7 @@ double dissipation_stiffness(const Grid &grid)
     return cfl * gamma;
 }
 
-void calculate()
+void calculate(PulseDiagnostics* pulse)
 {
     Grid intermediate = g_grid, next = g_grid;
     Work first(g_grid.size()), second(g_grid.size());
@@ -414,6 +420,7 @@ void calculate()
         return event > t ? event : (index + 1) * interval;
     };
     double print_at = next_event(g_time, PRINT_INTERVAL), save_at = next_event(g_time, OUTPUT_INTERVAL);
+    double sample_at = pulse ? next_event(g_time, PULSE_OUTPUT_INTERVAL) : END_TIME;
     int consecutive = 0;
     double last_dt = 0;
     for (;;)
@@ -433,14 +440,14 @@ void calculate()
 #endif
             print_at = next_event(g_time, PRINT_INTERVAL);
         }
-        if (consecutive >= CONV_NEEDED)
+        if (!pulse && consecutive >= CONV_NEEDED)
         {
             cout << "Stationary residual tolerance reached.\n";
             break;
         }
         if (g_stop.load() || g_time >= END_TIME)
             break;
-        const double target = min({END_TIME, print_at, save_at});
+        const double target = min({END_TIME, print_at, save_at, sample_at});
         // Leave a small CFL margin to avoid retries when wave speeds increase at the RK stage.
         double dt = min({target - g_time, 0.998 * b.cfl, b.source});
         for (;;)
@@ -492,6 +499,11 @@ void calculate()
         ++counts.accepted;
 #endif
         last_dt = dt;
+        if (pulse && g_time >= sample_at)
+        {
+            pulse->sample(g_grid, g_time);
+            sample_at = next_event(g_time, PULSE_OUTPUT_INTERVAL);
+        }
         if (g_time >= save_at)
         {
             save_results(g_grid, g_time, g_step);

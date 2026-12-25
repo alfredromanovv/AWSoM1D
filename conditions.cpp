@@ -20,6 +20,20 @@ void set_initial_conditions(Grid& grid)
     }
 }
 
+void apply_entropy_pulse(Grid& grid)
+{
+    for (int i = grid.begin(); i < grid.end(); ++i) {
+        const Cell& cell = grid.cell(i);
+        const double x = (cell.r - PULSE_R0) / PULSE_SIGMA;
+        const double factor = 1.0 - PULSE_EPSILON * exp(-0.5 * x * x);
+        if (factor == 1.0)
+            continue;
+        Primitive q = cell.state.to_primitive();
+        q.rho *= factor;
+        grid.set_state(i, q.to_conservative());
+    }
+}
+
 State photospheric_boundary_state(const State& interior)
 {
     // Fixed photospheric density, temperature and outgoing wave energy.

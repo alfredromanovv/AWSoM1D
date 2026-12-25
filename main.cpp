@@ -1,5 +1,6 @@
 #include "functions.h"
 #include <filesystem>
+#include <optional>
 
 static void enter_run_directory()
 {
@@ -38,14 +39,22 @@ int main()
         } else {
             set_initial_conditions(g_grid);
         }
-        apply_boundary_conditions(g_grid);
         // Resolve restart input in the launch directory before switching to output.
         enter_run_directory();
+        optional<PulseDiagnostics> pulse;
+        if constexpr (ENABLE_ENTROPY_PULSE) {
+            pulse.emplace(g_grid);
+            apply_entropy_pulse(g_grid);
+            g_time = 0;
+            g_step = 0;
+            pulse->sample(g_grid, g_time);
+        }
+        apply_boundary_conditions(g_grid);
         save_initial_results(g_grid, g_time, g_step);
 
         // 3. The calculation must return when g_stop becomes true.
         if (!g_stop.load(memory_order_relaxed)) {
-            calculate();
+            calculate(pulse ? &*pulse : nullptr);
         }
 
         // 4. Common shutdown path, including a Ctrl+C stop.

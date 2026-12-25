@@ -48,6 +48,8 @@ struct Cell {
     double gravity_integral = 0.0; // Integral of A(r) / r^2.
     double dissipation_integral = 0.0; // Integral of sqrt(A(r)).
     State state;
+
+    double alfven_speed() const { return B / (area * sqrt(state.rho)); }
 };
 
 class Grid {

@@ -75,6 +75,14 @@ void write_parameters(const Grid& grid, double time, uint64_t step)
     WRITE_PARAMETER(OMEGA_0);
     WRITE_PARAMETER(ENABLE_REFLECTION);
     WRITE_PARAMETER(REFLECTION_DENSITY_K);
+    WRITE_PARAMETER(DIRECT_VA_GRADIENT);
+    WRITE_PARAMETER(ENABLE_ENTROPY_PULSE);
+    if constexpr (ENABLE_ENTROPY_PULSE) {
+        WRITE_PARAMETER(PULSE_EPSILON);
+        WRITE_PARAMETER(PULSE_R0);
+        WRITE_PARAMETER(PULSE_SIGMA);
+        WRITE_PARAMETER(PULSE_OUTPUT_INTERVAL);
+    }
     WRITE_PARAMETER(SUPER_RADIAL_EXPANSION);
     if constexpr (SUPER_RADIAL_EXPANSION) {
         WRITE_PARAMETER(EXPANSION_F_MAX);
@@ -125,7 +133,8 @@ void write_parameters(const Grid& grid, double time, uint64_t step)
     file << "\ngeometry = "
          << (SUPER_RADIAL_EXPANSION ? "Kopp-Holzer superradial; A(r_in)=1; volume=Gauss quadrature"
                                     : "radial 1D; A(r)=r^2; volume=integral(A dr)") << '\n'
-         << "initial_conditions = " << (RESTART_FILE[0] ? "loaded from checkpoint" : "uniform state from include.h") << '\n'
+         << "initial_conditions = " << (ENABLE_ENTROPY_PULSE ? "checkpoint with entropy pulse at t=0" :
+             RESTART_FILE[0] ? "loaded from checkpoint" : "uniform state from include.h") << '\n'
          << "inner_boundary = fixed rho=1, T=1, w_plus=OMEGA_0; copied u, w_minus\n"
          << "outer_boundary = constant extrapolation\n";
     if constexpr (FLUX_METHOD == FluxMethod::HLLC)
@@ -147,6 +156,74 @@ void write_parameters(const Grid& grid, double time, uint64_t step)
     file.close();
 }
 } // namespace
+
+PulseDiagnostics::PulseDiagnostics(const Grid& grid) : reference(grid.size())
+{
+    int peak = grid.begin();
+    for (int i = grid.begin(); i < grid.end(); ++i) {
+        reference[i] = grid.cell(i).state;
+        if (grid.cell(i).alfven_speed() > grid.cell(peak).alfven_speed())
+            peak = i;
+    }
+    // Interpolate the first outward crossing of u - V_A beyond the peak.
+    const auto speed = [&](int i) { return reference[i].velocity() - grid.cell(i).alfven_speed(); };
+    int right = peak;
+    while (right < grid.end() && speed(right) < 0)
+        ++right;
+    if (right == peak || right == grid.end())
+        throw runtime_error("No Alfven crossing beyond the V_A peak in the checkpoint.");
+    const int left = right - 1;
+    const double r_peak = grid.cell(peak).r;
+    const double r_alfven = lerp(grid.cell(left).r, grid.cell(right).r,
+                                -speed(left) / (speed(right) - speed(left)));
+    if (!(r_peak < PULSE_R0 && PULSE_R0 < r_alfven))
+        throw runtime_error("PULSE_R0 must lie between the V_A peak and the Alfven point.");
+
+    const double midpoint = 0.5 * (r_peak + r_alfven);
+    probe_index = peak + 1;
+    radial_end = grid.begin();
+    while (radial_end < grid.end() && grid.cell(radial_end).r <= 1.5 * r_alfven) {
+        const double r = grid.cell(radial_end).r;
+        if (r > r_peak && r < r_alfven && abs(r - midpoint) < abs(grid.cell(probe_index).r - midpoint))
+            probe_index = radial_end;
+        if (reference[radial_end].w_minus == 0)
+            throw runtime_error("Relative wave diagnostics require positive equilibrium w_minus.");
+        ++radial_end;
+    }
+    if (grid.cell(probe_index).r >= r_alfven)
+        throw runtime_error("No probe cell between the V_A peak and the Alfven point.");
+
+    probe = open_output("probe.txt");
+    probe << "# r_peak = " << r_peak << " r_A = " << r_alfven
+          << " r_probe = " << grid.cell(probe_index).r << " i_probe_zero_based = " << probe_index - grid.begin()
+          << "\n# t drho/rho_eq dT/T_eq dp/p_eq dw_minus/w_minus_eq dP_A/P_A_eq\n";
+    spacetime = open_output("spacetime.txt");
+    spacetime << "# t drho/rho_eq[all r] dw_minus/w_minus_eq[all r]\n# r";
+    for (int i = grid.begin(); i < radial_end; ++i)
+        spacetime << ' ' << grid.cell(i).r;
+    spacetime << '\n';
+    cout << "Entropy pulse: r_peak=" << r_peak << " r_A=" << r_alfven
+         << " r_probe=" << grid.cell(probe_index).r << " r0=" << PULSE_R0 << endl;
+}
+
+void PulseDiagnostics::sample(const Grid& grid, double time)
+{
+    const auto relative = [](double value, double eq) { return (value - eq) / eq; };
+    const State& s = grid.cell(probe_index).state;
+    const State& eq = reference[probe_index];
+    // The factor 1/2 in P_A cancels in the relative perturbation.
+    probe << time << ' ' << relative(s.rho, eq.rho)
+          << ' ' << relative(s.temperature(), eq.temperature())
+          << ' ' << relative(s.pressure(), eq.pressure())
+          << ' ' << relative(s.w_minus, eq.w_minus)
+          << ' ' << relative(s.w_plus + s.w_minus, eq.w_plus + eq.w_minus) << endl;
+    spacetime << time;
+    for (int i = grid.begin(); i < radial_end; ++i)
+        spacetime << ' ' << relative(grid.cell(i).state.rho, reference[i].rho);
+    for (int i = grid.begin(); i < radial_end; ++i)
+        spacetime << ' ' << relative(grid.cell(i).state.w_minus, reference[i].w_minus);
+    spacetime << endl;
+}
 
 void save_results(const Grid& grid, double time, uint64_t step)
 {

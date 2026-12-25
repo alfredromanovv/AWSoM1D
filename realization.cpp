@@ -65,12 +65,16 @@ void load_state(const string &filename)
             throw runtime_error("Restart expansion parameters do not match this build: " + filename);
     }
     Grid restored = g_grid;
+    // Different libm implementations round log/expm1 slightly differently.
+    const auto same_face = [](double saved, double current) {
+        return abs(saved - current) <= 4 * numeric_limits<double>::epsilon() * abs(current);
+    };
     for (int i = restored.begin(); i < restored.end(); ++i)
     {
         State s;
         double left, right;
         if (!(file >> left >> right >> s.rho >> s.momentum >> s.energy >> s.w_plus >> s.w_minus) ||
-            left != restored.face(i).r || right != restored.face(i + 1).r || !s.valid())
+            !same_face(left, restored.face(i).r) || !same_face(right, restored.face(i + 1).r) || !s.valid())
             throw runtime_error("Invalid restart geometry or state: " + filename);
         restored.set_state(i, s);
     }

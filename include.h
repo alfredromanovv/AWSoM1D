@@ -49,6 +49,7 @@ constexpr double B = 0.353131421;  // 10 G was: 1.412525685
 constexpr double D = 27.82800000;
 constexpr double OMEGA_0 = 0.07620135148; //0.00007620135148 0.0007620135148
 constexpr bool ENABLE_REFLECTION = true;
+constexpr double REFLECTION_DENSITY_K = 1.0; // 1: full gradient, 0: area term only.
 
 constexpr bool SUPER_RADIAL_EXPANSION = true;
 constexpr double EXPANSION_F_MAX = 6.5;

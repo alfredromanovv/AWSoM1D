@@ -29,12 +29,11 @@ struct Bounds
 struct Work
 {
     vector<Primitive> q;
-    vector<double> va;
     vector<Edges> edges;
     vector<FaceFlux> faces;
     vector<Vector> rhs;
     vector<Bounds> bounds;
-    explicit Work(int n) : q(n), va(n), edges(n), faces(n + 1), rhs(n), bounds(n) {}
+    explicit Work(int n) : q(n), edges(n), faces(n + 1), rhs(n), bounds(n) {}
 };
 
 double limited_slope(double a, double b, SlopeLimiter limiter = SLOPE_LIMITER)
@@ -147,7 +146,8 @@ double dissipation_coefficient(const Cell &c, double gravity)
     return SUPER_RADIAL_EXPANSION ? D * c.dissipation_integral / c.volume : D * c.r * gravity;
 }
 
-double alfven_gradient(const Grid &grid, const vector<double> &va, int i)
+template <typename Field>
+double radial_gradient(const Grid &grid, int i, Field value, double photosphere_value)
 {
     const int first = grid.begin(), last = grid.end() - 1;
     if constexpr (SLOPE_LIMITER != SlopeLimiter::FirstOrder)
@@ -157,20 +157,33 @@ double alfven_gradient(const Grid &grid, const vector<double> &va, int i)
             if (first == last)
                 return 0.0;
             const double dr = grid.cell(i).r - grid.cell(i - 1).r;
-            const double b = (va[i] - va[i - 1]) / dr;
+            const double b = (value(i) - value(i - 1)) / dr;
             if (i - 1 == first)
                 return b;
             const double dl = grid.cell(i - 1).r - grid.cell(i - 2).r;
-            const double a = (va[i - 1] - va[i - 2]) / dl;
+            const double a = (value(i - 1) - value(i - 2)) / dl;
             return b + (b - a) * dr / (dl + dr);
         }
     }
     const bool at_photosphere = SLOPE_LIMITER != SlopeLimiter::FirstOrder && i == first;
     const double r_left = at_photosphere ? grid.face(i).r : grid.cell(i - 1).r;
-    const double va_left = at_photosphere
-        ? B / (grid.face(i).area * sqrt(grid.cell(i - 1).state.rho)) : va[i - 1];
+    const double left = at_photosphere ? photosphere_value : value(i - 1);
     const double dl = grid.cell(i).r - r_left, dr = grid.cell(i + 1).r - grid.cell(i).r;
-    return (dr * (va[i] - va_left) / dl + dl * (va[i + 1] - va[i]) / dr) / (dl + dr);
+    return (dr * (value(i) - left) / dl + dl * (value(i + 1) - value(i)) / dr) / (dl + dr);
+}
+
+double alfven_gradient(const Grid &grid, int i)
+{
+    const auto area = [&](int j) { return grid.cell(j).area; };
+    const auto rho = [&](int j) { return grid.cell(j).state.rho; };
+    const double va = B / (area(i) * sqrt(rho(i)));
+    const double dA_dr = radial_gradient(grid, i, area, grid.face(grid.begin()).area);
+    const double geometric_term = -va * dA_dr / area(i);
+    if constexpr (REFLECTION_DENSITY_K == 0.0)
+        return geometric_term;
+
+    const double drho_dr = radial_gradient(grid, i, rho, rho(grid.begin() - 1));
+    return geometric_term - REFLECTION_DENSITY_K * va * drho_dr / (2.0 * rho(i));
 }
 
 Bounds evaluate(const Grid &grid, Work &w)
@@ -192,8 +205,6 @@ Bounds evaluate(const Grid &grid, Work &w)
             const Cell &c = grid.cell(i);
             const State &s = c.state;
             w.q[i] = {s.rho, s.velocity(), s.pressure(), s.w_plus, s.w_minus};
-            if constexpr (ENABLE_REFLECTION)
-                w.va[i] = B / (c.area * sqrt(s.rho));
             w.edges[i] = {w.q[i], w.q[i]};
         }
 #ifdef _OPENMP
@@ -228,7 +239,7 @@ Bounds evaluate(const Grid &grid, Work &w)
             double transfer = 0.0;
             if constexpr (ENABLE_REFLECTION)
             {
-                const double gradient = alfven_gradient(grid, w.va, i);
+                const double gradient = alfven_gradient(grid, i);
                 transfer =
                     imbalance(q.w_plus, q.w_minus) * min(abs(gradient), gamma) * sqrt(q.w_plus) * sqrt(q.w_minus);
             }

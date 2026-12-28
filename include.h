@@ -43,11 +43,18 @@ extern atomic<bool> g_stop;
 //static_assert(EXPANSION_F_MAX >= 1 && EXPANSION_R > 0 && EXPANSION_SIGMA > 0);
 
 // Solar wind
+// constexpr double GAMMA = 5.0 / 3.0;
+// constexpr double THETA = 0.003632146086;
+// constexpr double B = 0.7063;  // (0.353131421 - 10 G) (was: 1.412525685) (0.7063 - 20G) (1.4126 - 40G)
+// constexpr double D = 30.0; // 27.82800000
+// constexpr double OMEGA_0 = 0.0007620135148; //0.00007620135148 0.0007620135148
+// constexpr bool ENABLE_REFLECTION = true;
+
 constexpr double GAMMA = 5.0 / 3.0;
 constexpr double THETA = 0.003632146086;
-constexpr double B = 0.353131421;  // 10 G was: 1.412525685
-constexpr double D = 27.82800000;
-constexpr double OMEGA_0 = 0.07620135148; //0.00007620135148 0.0007620135148
+constexpr double B = 1.4; 
+constexpr double D = 60.0; //73.5
+constexpr double OMEGA_0 = 0.1;
 constexpr bool ENABLE_REFLECTION = true;
 
 constexpr bool SUPER_RADIAL_EXPANSION = true;
@@ -56,7 +63,7 @@ constexpr double EXPANSION_R = 1.3;
 constexpr double EXPANSION_SIGMA = 0.25;
 
 // One-dimensional radial grid.
-constexpr int NX = 1280;                    // Number of physical cells.
+constexpr int NX = 800;                    // Number of physical cells. 1280
 constexpr int NG = 2;                      // Number of ghost layers on each side.
 constexpr double R_MIN = 1.0;               // Inner boundary at the solar surface.
 constexpr double R_MAX = 101.0;              // Outer boundary in solar-radius units.
@@ -99,7 +106,7 @@ static_assert(SLOPE_LIMITER == SlopeLimiter::Minmod || SLOPE_LIMITER == SlopeLim
 constexpr const char* LIMITER_NAME = SLOPE_LIMITER == SlopeLimiter::Minmod ? "minmod" :
                                    SLOPE_LIMITER == SlopeLimiter::VanLeer ? "vanleer" : "first_order";
 enum class FluxMethod { HLL, HLLC };
-constexpr FluxMethod FLUX_METHOD = FluxMethod::HLL; // FluxMethod::HLL or FluxMethod::HLLC
+constexpr FluxMethod FLUX_METHOD = FluxMethod::HLLC; // FluxMethod::HLL or FluxMethod::HLLC
 constexpr double HLLC_DELTA = 0.0; // Relative margin on the outer characteristics.
 static_assert(FLUX_METHOD == FluxMethod::HLL || FLUX_METHOD == FluxMethod::HLLC);
 static_assert(HLLC_DELTA >= 0.0);
@@ -107,7 +114,7 @@ constexpr const char* RIEMANN_SOLVER = FLUX_METHOD == FluxMethod::HLL ? "HLL" : 
 constexpr bool LIMIT_SOURCE_STEP = false; // Enable the explicit source time-step restriction.
 #define ENABLE_STEP_DIAGNOSTICS 1 // 1: write step_diagnostics.txt; 0: compile out retry diagnostics.
 constexpr double SOURCE_CFL = 0.5;
-constexpr double END_TIME = 300.0; // Absolute final time, including restarted runs.
+constexpr double END_TIME = 1200.0; // Absolute final time, including restarted runs.
 inline constexpr char TIME_INTEGRATOR[] = "SSP-RK2";
 constexpr int SCHEME_ORDER = SLOPE_LIMITER == SlopeLimiter::FirstOrder ? 1 : 2; // Spatial order; time remains SSP-RK2.
 constexpr double CFL_NUMBER = 0.45;
@@ -118,8 +125,8 @@ constexpr int CONV_NEEDED = 7;              // Required consecutive successful c
 
 // Parent directory for run1, run2, etc. Empty uses the launch directory.
 // Example: LR"(D:\AWSoM1D\Results)"
-inline constexpr wchar_t OUTPUT_ROOT[] = LR"(D:\Yandex.Disk\Results\AWSoM1D-cloud)";
+inline constexpr wchar_t OUTPUT_ROOT[] = LR"(/home/potokin/AWSoM1D-HLLC/Runs)";
 
 // An empty restart path selects initialization from the profiles above.
-inline constexpr char RESTART_FILE[] = "";
+inline constexpr char RESTART_FILE[] = ""; ///home/potokin/AWSoM1D-HLLC/Runs/run55/restart.dat /home/potokin/AWSoM1D-HLLC/Runs/run11/restart.dat
 inline constexpr char SAVE_FILE[] = "restart.dat";

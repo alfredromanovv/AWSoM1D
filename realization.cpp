@@ -9,7 +9,8 @@ uint64_t g_step = 0;
 void load_parameters()
 {
     static_assert(NX > 0 && NG >= 1 && R_MIN >= 1 && R_MAX > R_MIN && GRID_RATIO > 0);
-    static_assert(GAMMA > 1 && THETA > 0 && D >= 0 && CFL_NUMBER > 0 && CFL_NUMBER <= 1);
+    static_assert(GAMMA > 1 && THETA > 0 && CFL_NUMBER > 0 && CFL_NUMBER <= 1);
+    static_assert(D_1 >= 0 && D_2 >= 0 && D_DELTA_R > 0);
     static_assert(SOURCE_CFL > 0 && SOURCE_CFL <= 1 && END_TIME > 0);
     static_assert(PRINT_INTERVAL > 0 && OUTPUT_INTERVAL > 0 && CONVERGENCE_TOL > 0 && CONV_NEEDED > 0);
 }

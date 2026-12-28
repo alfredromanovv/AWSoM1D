@@ -71,7 +71,12 @@ void write_parameters(const Grid& grid, double time, uint64_t step)
     WRITE_PARAMETER(GAMMA);
     WRITE_PARAMETER(THETA);
     WRITE_PARAMETER(B);
-    WRITE_PARAMETER(D);
+    if constexpr (D_1 == D_2)
+        file << "D = " << D_1 << '\n';
+    WRITE_PARAMETER(D_1);
+    WRITE_PARAMETER(D_2);
+    WRITE_PARAMETER(D_R0);
+    WRITE_PARAMETER(D_DELTA_R);
     WRITE_PARAMETER(OMEGA_0);
     WRITE_PARAMETER(ENABLE_REFLECTION);
     WRITE_PARAMETER(SUPER_RADIAL_EXPANSION);

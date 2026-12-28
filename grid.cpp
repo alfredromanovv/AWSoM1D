@@ -4,6 +4,14 @@
 Grid g_grid;
 
 namespace {
+double dissipation_profile(double r)
+{
+    if constexpr (D_1 == D_2)
+        return D_1;
+    const double t = 0.5 * (1.0 + std::tanh((r - D_R0) / D_DELTA_R));
+    return (1.0 - t) * D_1 + t * D_2;
+}
+
 double expansion_factor(double r)
 {
     // Kopp-Holzer superradial expansion.
@@ -120,25 +128,36 @@ void Grid::create(int count, int ghosts, double r_min, double r_max, double rati
         c.area = c.r * c.r;
         c.volume = c.width * (left * left + left * right + right * right) / 3.0;
         c.gravity_integral = c.width;
-        c.dissipation_integral = c.r * c.width;
-        if constexpr (SUPER_RADIAL_EXPANSION) {
+        c.d_mid = dissipation_profile(c.r);
+        c.dissipation_integral = D_1 * c.r * c.width;
+        if constexpr (SUPER_RADIAL_EXPANSION)
             c.area *= expansion_factor(c.r) / area_norm;
-            c.volume = c.gravity_integral = c.dissipation_integral = 0.0;
+        if constexpr (SUPER_RADIAL_EXPANSION || D_1 != D_2) {
+            if constexpr (SUPER_RADIAL_EXPANSION)
+                c.volume = c.gravity_integral = 0.0;
+            c.dissipation_integral = 0.0;
             // Three-point Gauss-Legendre quadrature for the area and source integrals.
             const double half_width = 0.5 * c.width;
             const double offset = half_width * sqrt(3.0 / 5.0);
             auto integrate_at = [&](double r, double weight) {
-                const double factor = expansion_factor(r) / area_norm;
-                c.volume += weight * r * r * factor;
-                c.gravity_integral += weight * factor;
-                c.dissipation_integral += weight * r * sqrt(factor);
+                const double factor = SUPER_RADIAL_EXPANSION ? expansion_factor(r) / area_norm : 1.0;
+                if constexpr (SUPER_RADIAL_EXPANSION) {
+                    c.volume += weight * r * r * factor;
+                    c.gravity_integral += weight * factor;
+                }
+                const double term = weight * r * sqrt(factor);
+                c.dissipation_integral += D_1 == D_2 ? term : term * dissipation_profile(r);
             };
             integrate_at(c.r - offset, 5.0 / 9);
             integrate_at(c.r, 8.0 / 9);
             integrate_at(c.r + offset, 5.0 / 9);
-            c.volume *= half_width;
-            c.gravity_integral *= half_width;
+            if constexpr (SUPER_RADIAL_EXPANSION) {
+                c.volume *= half_width;
+                c.gravity_integral *= half_width;
+            }
             c.dissipation_integral *= half_width;
+            if constexpr (D_1 == D_2)
+                c.dissipation_integral *= D_1;
         }
         if (!(left > 0.0) || !(c.width > 0.0) || !(c.volume > 0.0) ||
             !isfinite(c.volume) || !isfinite(c.gravity_integral) || !isfinite(c.dissipation_integral) ||

@@ -46,7 +46,8 @@ struct Cell {
     double area = 0.0;  // A at the midpoint.
     double volume = 0.0; // Integral of A(r) over the cell.
     double gravity_integral = 0.0; // Integral of A(r) / r^2.
-    double dissipation_integral = 0.0; // Integral of sqrt(A(r)).
+    double d_mid = 0.0; // D(r) at the midpoint.
+    double dissipation_integral = 0.0; // Integral of D(r) * sqrt(A(r)).
     State state;
 };
 

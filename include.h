@@ -46,14 +46,18 @@ extern atomic<bool> g_stop;
 // constexpr double GAMMA = 5.0 / 3.0;
 // constexpr double THETA = 0.003632146086;
 // constexpr double B = 0.7063;  // (0.353131421 - 10 G) (was: 1.412525685) (0.7063 - 20G) (1.4126 - 40G)
-// constexpr double D = 30.0; // 27.82800000
+// constexpr double D_1 = 30.0; // 27.82800000
 // constexpr double OMEGA_0 = 0.0007620135148; //0.00007620135148 0.0007620135148
 // constexpr bool ENABLE_REFLECTION = true;
 
 constexpr double GAMMA = 5.0 / 3.0;
 constexpr double THETA = 0.003632146086;
 constexpr double B = 1.4; 
-constexpr double D = 60.0; //73.5
+// D(r) = D_1 + (D_2 - D_1) * (1 + tanh((r - D_R0) / D_DELTA_R)) / 2.
+constexpr double D_1 = 60.0;       // Inner value.
+constexpr double D_2 = D_1;        // Outer value. Keep D_1 for a uniform profile.
+constexpr double D_R0 = 1.5;       // Transition midpoint in solar radii.
+constexpr double D_DELTA_R = 0.1;  // Positive transition scale in solar radii.
 constexpr double OMEGA_0 = 0.1;
 constexpr bool ENABLE_REFLECTION = true;
 

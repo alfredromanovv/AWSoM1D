@@ -144,7 +144,9 @@ double imbalance(double plus, double minus)
 
 double dissipation_coefficient(const Cell &c, double gravity)
 {
-    return SUPER_RADIAL_EXPANSION ? D * c.dissipation_integral / c.volume : D * c.r * gravity;
+    if constexpr (!SUPER_RADIAL_EXPANSION && D_1 == D_2)
+        return c.d_mid * c.r * gravity;
+    return c.dissipation_integral / c.volume;
 }
 
 double alfven_gradient(const Grid &grid, const vector<double> &va, int i)
@@ -224,7 +226,7 @@ Bounds evaluate(const Grid &grid, Work &w)
             rhs[2] -= c.state.momentum * gravity;
 
             const double sqrt_area = SUPER_RADIAL_EXPANSION ? sqrt(c.area) : c.r;
-            const double gamma = D / sqrt_area * sqrt(max(q.w_plus, q.w_minus) / q.rho);
+            const double gamma = c.d_mid / sqrt_area * sqrt(max(q.w_plus, q.w_minus) / q.rho);
             double transfer = 0.0;
             if constexpr (ENABLE_REFLECTION)
             {
@@ -376,7 +378,7 @@ double dissipation_stiffness(const Grid &grid)
         const auto &c = grid.cell(i);
         cfl = min(cfl, CFL_NUMBER * c.width / max(speed[i], speed[i + 1]));
         const double sqrt_area = SUPER_RADIAL_EXPANSION ? sqrt(c.area) : c.r;
-        gamma = max(gamma, D / sqrt_area * sqrt(max(q[i].w_plus, q[i].w_minus) / q[i].rho));
+        gamma = max(gamma, c.d_mid / sqrt_area * sqrt(max(q[i].w_plus, q[i].w_minus) / q[i].rho));
     }
     return cfl * gamma;
 }

@@ -60,6 +60,10 @@ constexpr double D_R0 = 1.5;       // Transition midpoint in solar radii.
 constexpr double D_DELTA_R = 0.1;  // Positive transition scale in solar radii.
 constexpr double OMEGA_0 = 0.1;
 constexpr bool ENABLE_REFLECTION = true;
+// Reflection only: TAU = 0 uses instantaneous VA. TAU > 0 smooths VA in time (try 0.2-1.0).
+constexpr double TAU = 0.5;
+static_assert(TAU >= 0.0);
+constexpr bool SMOOTH_REFLECTION = ENABLE_REFLECTION && TAU > 0.0;
 
 constexpr bool SUPER_RADIAL_EXPANSION = true;
 constexpr double EXPANSION_F_MAX = 6.5;

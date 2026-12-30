@@ -5,11 +5,14 @@
 namespace
 {
 using namespace riemann;
-Vector components(const State &s)
+// Only the first five components have face fluxes.
+using StageVector = array<double, 6>;
+StageVector components(const Cell &c)
 {
-    return {s.rho, s.momentum, s.energy, s.w_plus, s.w_minus};
+    const State &s = c.state;
+    return {s.rho, s.momentum, s.energy, s.w_plus, s.w_minus, c.va_reflection};
 }
-State state(const Vector &v)
+State state(const StageVector &v)
 {
     return {v[0], v[1], v[2], v[3], v[4]};
 }
@@ -29,12 +32,11 @@ struct Bounds
 struct Work
 {
     vector<Primitive> q;
-    vector<double> va;
     vector<Edges> edges;
     vector<FaceFlux> faces;
-    vector<Vector> rhs;
+    vector<StageVector> rhs;
     vector<Bounds> bounds;
-    explicit Work(int n) : q(n), va(n), edges(n), faces(n + 1), rhs(n), bounds(n) {}
+    explicit Work(int n) : q(n), edges(n), faces(n + 1), rhs(n), bounds(n) {}
 };
 
 double limited_slope(double a, double b, SlopeLimiter limiter = SLOPE_LIMITER)
@@ -149,8 +151,9 @@ double dissipation_coefficient(const Cell &c, double gravity)
     return c.dissipation_integral / c.volume;
 }
 
-double alfven_gradient(const Grid &grid, const vector<double> &va, int i)
+double alfven_gradient(const Grid &grid, int i)
 {
+    const auto va = [&](int j) { return grid.cell(j).va_reflection; };
     const int first = grid.begin(), last = grid.end() - 1;
     if constexpr (SLOPE_LIMITER != SlopeLimiter::FirstOrder)
     {
@@ -159,20 +162,20 @@ double alfven_gradient(const Grid &grid, const vector<double> &va, int i)
             if (first == last)
                 return 0.0;
             const double dr = grid.cell(i).r - grid.cell(i - 1).r;
-            const double b = (va[i] - va[i - 1]) / dr;
+            const double b = (va(i) - va(i - 1)) / dr;
             if (i - 1 == first)
                 return b;
             const double dl = grid.cell(i - 1).r - grid.cell(i - 2).r;
-            const double a = (va[i - 1] - va[i - 2]) / dl;
+            const double a = (va(i - 1) - va(i - 2)) / dl;
             return b + (b - a) * dr / (dl + dr);
         }
     }
     const bool at_photosphere = SLOPE_LIMITER != SlopeLimiter::FirstOrder && i == first;
     const double r_left = at_photosphere ? grid.face(i).r : grid.cell(i - 1).r;
     const double va_left = at_photosphere
-        ? B / (grid.face(i).area * sqrt(grid.cell(i - 1).state.rho)) : va[i - 1];
+        ? B / (grid.face(i).area * sqrt(grid.cell(i - 1).state.rho)) : va(i - 1);
     const double dl = grid.cell(i).r - r_left, dr = grid.cell(i + 1).r - grid.cell(i).r;
-    return (dr * (va[i] - va_left) / dl + dl * (va[i + 1] - va[i]) / dr) / (dl + dr);
+    return (dr * (va(i) - va_left) / dl + dl * (va(i + 1) - va(i)) / dr) / (dl + dr);
 }
 
 Bounds evaluate(const Grid &grid, Work &w)
@@ -194,8 +197,6 @@ Bounds evaluate(const Grid &grid, Work &w)
             const Cell &c = grid.cell(i);
             const State &s = c.state;
             w.q[i] = {s.rho, s.velocity(), s.pressure(), s.w_plus, s.w_minus};
-            if constexpr (ENABLE_REFLECTION)
-                w.va[i] = B / (c.area * sqrt(s.rho));
             w.edges[i] = {w.q[i], w.q[i]};
         }
 #ifdef _OPENMP
@@ -219,8 +220,12 @@ Bounds evaluate(const Grid &grid, Work &w)
             const auto &r = w.faces[i + 1];
             const double al = grid.face(i).area, ar = grid.face(i + 1).area;
             auto &rhs = w.rhs[i];
-            for (int k = 0; k < 5; ++k)
+            for (size_t k = 0; k < l.flux.size(); ++k)
                 rhs[k] = (al * l.flux[k] - ar * r.flux[k]) / c.volume;
+            if constexpr (SMOOTH_REFLECTION)
+                rhs[5] = (c.alfven_speed() - c.va_reflection) / TAU;
+            else
+                rhs[5] = 0.0;
             const double gravity = c.gravity_integral / c.volume;
             rhs[1] += (q.p + 0.5 * (q.w_plus + q.w_minus)) * (ar - al) / c.volume - q.rho * gravity;
             rhs[2] -= c.state.momentum * gravity;
@@ -230,7 +235,7 @@ Bounds evaluate(const Grid &grid, Work &w)
             double transfer = 0.0;
             if constexpr (ENABLE_REFLECTION)
             {
-                const double gradient = alfven_gradient(grid, w.va, i);
+                const double gradient = alfven_gradient(grid, i);
                 transfer =
                     imbalance(q.w_plus, q.w_minus) * min(abs(gradient), gamma) * sqrt(q.w_plus) * sqrt(q.w_minus);
             }
@@ -246,8 +251,8 @@ Bounds evaluate(const Grid &grid, Work &w)
             if (sm < 0)
                 source = min(source, SOURCE_CFL * q.w_minus / (-sm));
             double residual = 0;
-            const Vector u = components(c.state);
-            for (int k = 0; k < 5; ++k)
+            const auto u = components(c);
+            for (size_t k = 0; k < u.size(); ++k)
             {
                 if (!isfinite(rhs[k]))
                 {
@@ -311,17 +316,22 @@ int update(Grid &dest, const Grid &base, const Grid &stage, const Work &w, doubl
 #endif
     for (int i = first; i < end; ++i)
     {
-        auto v = components(stage.cell(i).state);
-        const auto original = components(base.cell(i).state);
-        for (int k = 0; k < 5; ++k)
+        auto v = components(stage.cell(i));
+        const auto original = components(base.cell(i));
+        for (size_t k = 0; k < v.size(); ++k)
         {
             v[k] += dt * w.rhs[i][k];
             if (second)
                 v[k] = 0.5 * (original[k] + v[k]);
         }
         const State s = state(v);
-        if (s.valid())
-            dest.set_state(i, s);
+        if (s.valid() && (!SMOOTH_REFLECTION || isfinite(v[5])))
+        {
+            if constexpr (SMOOTH_REFLECTION)
+                dest.set_state(i, s, v[5]);
+            else
+                dest.set_state(i, s);
+        }
         else
         {
             invalid |= InvalidState;
@@ -434,6 +444,8 @@ void calculate()
         const double target = min({END_TIME, print_at, save_at});
         // Leave a small CFL margin to avoid retries when wave speeds increase at the RK stage.
         double dt = min({target - g_time, 0.998 * b.cfl, b.source});
+        if constexpr (SMOOTH_REFLECTION)
+            dt = min(dt, TAU);
         for (;;)
         {
             if (!(g_time + dt > g_time))

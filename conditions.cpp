@@ -43,6 +43,13 @@ void apply_boundary_conditions(Grid& grid)
     // With the default two layers, a separate OpenMP team would cost more than copying.
     for (int j = 0; j < ghosts; ++j) {
         grid.set_state(j, photosphere);
-        grid.set_state(grid.end() + j, right);
+        const int outer = grid.end() + j;
+        if constexpr (SMOOTH_REFLECTION) {
+            // Copied outer density implies constant A * VA, also after time filtering.
+            const Cell& last = grid.cell(grid.end() - 1);
+            grid.set_state(outer, right, last.va_reflection * (last.area / grid.cell(outer).area));
+        } else {
+            grid.set_state(outer, right);
+        }
     }
 }

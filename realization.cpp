@@ -21,6 +21,11 @@ void create_grid()
     cout << "Created grid: " << NX << " physical cells, " << NG << " ghost layers.\n";
 }
 
+namespace {
+constexpr const char* RESTART_MAGIC = SUPER_RADIAL_EXPANSION ? "AWS1D_RESTART_2" : "AWS1D_RESTART_1";
+constexpr const char* FILTERED_RESTART_MAGIC = SUPER_RADIAL_EXPANSION ? "AWS1D_RESTART_2_VA" : "AWS1D_RESTART_1_VA";
+}
+
 // Full-precision decimal checkpoint, written only at shutdown. Store each pair
 // of faces so a restart cannot silently reinterpret data on a different mesh.
 void save_state(const string &filename)
@@ -30,7 +35,7 @@ void save_state(const string &filename)
     file.exceptions(ios::failbit | ios::badbit);
     file.imbue(locale::classic());
     file << setprecision(numeric_limits<double>::max_digits10)
-         << (SUPER_RADIAL_EXPANSION ? "AWS1D_RESTART_2 " : "AWS1D_RESTART_1 ")
+         << (SMOOTH_REFLECTION ? FILTERED_RESTART_MAGIC : RESTART_MAGIC) << ' '
          << g_grid.end() - g_grid.begin() << ' ' << g_time << ' ' << g_step;
     if constexpr (SUPER_RADIAL_EXPANSION)
         file << ' ' << EXPANSION_F_MAX << ' ' << EXPANSION_R << ' ' << EXPANSION_SIGMA;
@@ -39,7 +44,10 @@ void save_state(const string &filename)
     {
         const State &s = g_grid.cell(i).state;
         file << g_grid.face(i).r << ' ' << g_grid.face(i + 1).r << ' ' << s.rho << ' ' << s.momentum << ' '
-             << s.energy << ' ' << s.w_plus << ' ' << s.w_minus << '\n';
+             << s.energy << ' ' << s.w_plus << ' ' << s.w_minus;
+        if constexpr (SMOOTH_REFLECTION)
+            file << ' ' << g_grid.cell(i).va_reflection;
+        file << '\n';
     }
     file.close();
     filesystem::rename(temporary, filename);
@@ -56,7 +64,8 @@ void load_state(const string &filename)
     if (!(file >> magic >> count >> time >> step) ||
         count != g_grid.end() - g_grid.begin() || !isfinite(time) || time < 0)
         throw runtime_error("Invalid restart header: " + filename);
-    if (magic != (SUPER_RADIAL_EXPANSION ? "AWS1D_RESTART_2" : "AWS1D_RESTART_1"))
+    const bool has_filter = magic == FILTERED_RESTART_MAGIC;
+    if (!has_filter && magic != RESTART_MAGIC)
         throw runtime_error("Restart geometry or format does not match this build: " + filename);
     if constexpr (SUPER_RADIAL_EXPANSION)
     {
@@ -73,7 +82,13 @@ void load_state(const string &filename)
         if (!(file >> left >> right >> s.rho >> s.momentum >> s.energy >> s.w_plus >> s.w_minus) ||
             left != restored.face(i).r || right != restored.face(i + 1).r || !s.valid())
             throw runtime_error("Invalid restart geometry or state: " + filename);
-        restored.set_state(i, s);
+        double va_reflection = 0.0;
+        if (has_filter && (!(file >> va_reflection) || !isfinite(va_reflection)))
+            throw runtime_error("Invalid restart reflection speed: " + filename);
+        if (SMOOTH_REFLECTION && has_filter)
+            restored.set_state(i, s, va_reflection);
+        else
+            restored.set_state(i, s); // Legacy checkpoints start with instantaneous VA.
     }
     string trailing;
     if (file >> trailing)

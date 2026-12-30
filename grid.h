@@ -49,6 +49,9 @@ struct Cell {
     double d_mid = 0.0; // D(r) at the midpoint.
     double dissipation_integral = 0.0; // Integral of D(r) * sqrt(A(r)).
     State state;
+    double va_reflection = 0.0; // Cell-local speed for the reflection gradient only.
+
+    double alfven_speed() const { return B / (area * sqrt(state.rho)); }
 };
 
 class Grid {
@@ -62,7 +65,8 @@ public:
     int size() const { return static_cast<int>(cells_.size()); }
     const Cell& cell(int i) const { return cells_.at(i); }
     const Face& face(int i) const { return faces_.at(i); }
-    void set_state(int i, const State& state);
+    void set_state(int i, const State& state); // Initialize reflection speed from density.
+    void set_state(int i, const State& state, double va_reflection);
     void fill(const State& state); // Includes ghost cells.
     void clear_states(); // Zero storage; initial conditions must follow before conversion/use.
 

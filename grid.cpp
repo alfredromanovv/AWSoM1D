@@ -176,7 +176,19 @@ void Grid::set_state(int i, const State& state)
 {
     if (!state.valid())
         throw invalid_argument("Invalid cell state.");
-    cells_.at(i).state = state;
+    Cell& c = cells_.at(i);
+    c.state = state;
+    if constexpr (ENABLE_REFLECTION)
+        c.va_reflection = c.alfven_speed();
+}
+
+void Grid::set_state(int i, const State& state, double va_reflection)
+{
+    if (!state.valid() || !isfinite(va_reflection))
+        throw invalid_argument("Invalid cell state or reflection speed.");
+    Cell& c = cells_.at(i);
+    c.state = state;
+    c.va_reflection = va_reflection;
 }
 
 void Grid::fill(const State& state)
@@ -190,7 +202,7 @@ void Grid::fill(const State& state)
 #pragma omp parallel for schedule(static)
 #endif
     for (int i = 0; i < total; ++i)
-        cells_[i].state = value;
+        set_state(i, value);
 }
 
 void Grid::clear_states()
@@ -199,6 +211,8 @@ void Grid::clear_states()
 #ifdef _OPENMP
 #pragma omp parallel for schedule(static)
 #endif
-    for (int i = 0; i < total; ++i)
+    for (int i = 0; i < total; ++i) {
         cells_[i].state = State{};
+        cells_[i].va_reflection = 0.0;
+    }
 }

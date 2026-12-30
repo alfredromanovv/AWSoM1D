@@ -70,7 +70,7 @@ constexpr double EXPANSION_SIGMA = 0.25;
 constexpr int NX = 800;                    // Number of physical cells. 1280
 constexpr int NG = 2;                      // Number of ghost layers on each side.
 constexpr double R_MIN = 1.0;               // Inner boundary at the solar surface.
-constexpr double R_MAX = 101.0;              // Outer boundary in solar-radius units.
+constexpr double R_MAX = 54.0;              // Outer boundary in solar-radius units.
 constexpr double GRID_RATIO = 1.008;        // Adjacent cell width ratio; 1 gives a uniform grid.
 
 
